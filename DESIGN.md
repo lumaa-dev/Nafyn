@@ -11,7 +11,7 @@ It is important to keep a highly consistant design between `NafynApp` and `Nafyn
 
 # Composables, views and pages
 
-> Note: Composables are used in Material 3 Expressive (Android). View are used in SwiftUI, for the Nafyn iOS app. Pages are used on any web browser, on any device, for the Nafyn web service. Do not use "composable", "page" or "view" whatever happens to talk about a Nafyn screen to the user, only for developers.
+> Note: Composables are used in Material Design 3 (Android). View are used in SwiftUI, for the Nafyn iOS app. Pages are used on any web browser, on any device, for the Nafyn web service. Do not use "composable", "page" or "view" whatever happens to talk about a Nafyn screen to the user, only for developers.
 
 By default, the background color used is `#2a2a27ff` and the text color is `#ffffffae`, using RGBA.
 
@@ -163,6 +163,27 @@ Both of these panels are explained below in *Lyrics Panel* and *Queue Panel* res
 
 All panels' top and bottom edges have a small smooth gradient, without obstructing the content of the panel. This allows for the lyrics panel and the queue panel to not have rough edges when scrolling.
 
+### Mini-player
+
+The Mini-player has two distinct styles:
+- On widescreen devices (web, macOS, Windows), it uses the all the space possible to add more music controls, like a volume slider, a queue button, etc...
+- On smaller screens (iPhone, Android, foldable/flippable), it uses the available space to show at best three informations:
+    1. Song info (cover art, title, artist)
+    2. Play/pause button
+    3. Forward button
+
+Still on smaller screens, if there's more space available, then music controls should appear in that order (depending on the screen's width):
+1. Backward button
+2. Volume slider
+3. Queue button
+4. Loop button
+5. Shuffle toggle
+6. Volume mute button
+
+On iOS, the mini-player sits in the tab bar's accessory bottom (iOS 26.0+ only). On Android, the mini-player sits above the tab bar using the same background color as the tab bar's background.
+
+On the web, the mini-player uses a similar background design as the [`/now-playing`](https://github.com/lumaa-dev/Nafyn/blob/main/app/pages/now-playing.vue) page, with a small animated mesh gradient background.
+
 ---
 
 On iOS/Android, layout is slightly different:
@@ -313,6 +334,8 @@ Only on the web, "Select" buttons are exclusively used for the bulk editing feat
 
 This is a fallback for iOS's Liquid Glass effect in toolbars, where rests the "Select" button on the Nafyn iOS app.
 
+On iOS/Android, when the select mode is enabled, the tab bar should disappear (until the select mode is disabled). Some elements in the toolbar may be unavailable for bulk-editing (example: "+" button in playlists grid). If some actions in the toolbar are unavailable, they should be taken off (until the select mode is disabled), so that new bulk-specific actions can appear in the toolbar.
+
 > *See "Library" to understand how that button works in its entirety*\
 > *See "Toolbars" for more information about toolbar designs*
 
@@ -387,7 +410,7 @@ Skeleton loading is primarily used whenever data is being fetched online through
 
 Skeleton loading should be unique to each web page/composables/views, using these different ways:
 - Web: Use rounded rectangles skeletons for text (just like iOS would), and replace all unloaded images with skeleton images. Skeleton elements are pulsing dark gray (pulsing slightly into a lighter gray, ease-in-out)
-- iOS: Use one placeholder data for each component/composables/view, and use the [`redacted(reason:)`](https://developer.apple.com/documentation/swiftui/view/redacted(reason:)) modifier to set text as a "placeholder". Shapes should remain the same even in their skeleton form.
+- iOS/Android: Use one placeholder data for each component/composables/view, and use the [`redacted(reason:)`](https://developer.apple.com/documentation/swiftui/view/redacted(reason:)) modifier to set text as a "placeholder". Shapes should remain the same even in their skeleton form.
 
 Skeletons appear in dark gray, with **no animation** (blinking, gradient sliding, opacity...). They must not be detailed, but must keep fidelity towards the actual loaded page/composables/view.
 
@@ -445,10 +468,11 @@ Whatever the toolbar's location, if the source of the toolbar is a scroll view
 
 The buttons listed below should **never** have an icon associated with it, even on iOS/Android:
 - "Select" button (**"Done" button NOT included**)
+- Catalog/Library track/album picker
 
 ## Toasts
 
-Toasts behave the same way on both the iOS and web app. But are designed slightly differently due to platform limitations:
+Toasts behave the same way on both the iOS/Android and web app. But are designed slightly differently due to platform limitations:
 
 - On iOS/Android, toasts use Liquid Glass and have only one default style. Toasts show a [`Label`](https://developer.apple.com/documentation/swiftui/label) with an icon and text. Toasts are handled using [`unionst/union-toast`](https://github.com/unionst/union-toast). Toasts don't use the *Instrument* font.
 - On the web, toasts use a transparent colored background, they also can stack one-another (maximum of 3 toasts). Toasts use *Instrument* font. Toasts have 3 styles:
@@ -481,7 +505,7 @@ If these conditions are met, then the error shall be shown on the user's screen.
 
 If the triggered action **should've caused a screen change** like the loading lyrics panel, a failed search, an album not loading, the statistics page not properly loading, etc... It will show the error message using a secondary foreground color, at the exact place where the screen change should've happened.
 
-If the triggered action shouldn't' have caused a screen change like requesting a track, deleting an album, editing metadata, etc... It will show the error as red toast.
+If the triggered action shouldn't have caused a screen change like requesting a track, deleting an album, editing metadata, etc... It will show the error as red toast.
 
 > *See "Toasts" for more information about using toasts, and toast styles.*
 
@@ -497,8 +521,8 @@ The sharing action can be found:
 - As a Context Menu action
 - (on iOS/Android only) in the Toolbar
 
-Exclusively on iOS/Android, users can either share their selected item as a link, or as an image.
-Sharing an image allows users to share their content in their Instagram or Snapchat stories, all images have to have a 9:16 ratio.
+Exclusively on iOS/Android, users can either share their selected item as a link, or as an image. Sharing an image allows users to share their content in their Instagram or Snapchat stories, **all images** have to have a **9:16 ratio**.
+
 Both sharing an image and sharing a link use Apple's native [`ShareLink`](https://developer.apple.com/documentation/swiftui/sharelink).
 
 Items that are private (like library tracks, library albums, private playlist...) cannot be shared. Items that **can** be public (playlists), may not show the "Share" button in the toolbar when it is private, it may be disabled from the context menu. If the item is public, the share button can be in the toolbar (but not necessarily), and the context menu action is enabled.
@@ -531,7 +555,7 @@ Example of modern **flippable** phones:
 
 ## Computer app
 
-The computer app of Nafyn is a mix of the web Nafyn design, as well as the platform-specific's native design. macOS uses SwiftUI's native [Liquid Glass](https://developer.apple.com/design/human-interface-guidelines/materials#Liquid-Glass) components, Windows uses the [Windows 11 design principles](https://learn.microsoft.com/en-us/windows/apps/design/design-principles), Linux GNOME uses the [GNOME Human Interface Guidelines](https://developer.gnome.org/hig/guidelines.html), etc...
+The computer app of Nafyn is a mix of the web Nafyn design, as well as the platform-specific's native design. macOS uses SwiftUI's native [Liquid Glass](https://developer.apple.com/design/human-interface-guidelines/materials#Liquid-Glass) components, Windows uses the [Windows 11 design principles](https://learn.microsoft.com/en-us/windows/apps/design/design-principles), Linux GNOME uses the [GNOME Human Interface Guidelines](https://developer.gnome.org/hig/guidelines.html), all other unlisted platform should use their respective design language (if available), etc...
 
 ## Apple devices
 
@@ -541,15 +565,15 @@ On a selected Apple devices, `NafynApp` can run on them. Built with SwiftUI, it 
 
 ## Android devices
 
-Android devices utilizes [Material 3 Expressive](https://design.google/library/expressive-material-design-google-research), the native Android design language available on Android 16+.
+Android devices utilizes [Material Design 3](https://m3.material.io/blog/start-building-with-material-you), the native Android design language available on Android 12+.
 
-`NafynAndroid` is the repository for the Jetpack Compose app. It should respect both the Nafyn Design Guidelines (`DESIGN.md`) as well as the [Material 3 Expressive Design](https://developer.android.com/design/ui)
+`NafynAndroid` is the repository for the Jetpack Compose app. It should respect both the Nafyn Design Guidelines (`DESIGN.md`) as well as the [Material Design 3 Design](https://developer.android.com/design/ui/mobile)
 
 ### SwiftUI to Jetpack Compose equivalents
 
 This section translates every SwiftUI/iOS API named in this document into its Android counterpart, for Android developers and coding agents. It adds no design rule: wherever a guideline names a SwiftUI API, build the same behavior with the Compose API below. When a Material 3 component's default look or motion differs from these guidelines, the guidelines win, and the component is styled to match (colors, shapes, duration, contrast). Where this document already names an Android API, that one is used.
 
-> Research notes (19/11/2026): checked against the Compose Material 3 `1.5.0` release notes (stable since 18/11/2026) and the Android developer docs. Material 3 Expressive APIs that are still marked experimental need `@OptIn(ExperimentalMaterial3ExpressiveApi::class)`. API names move quickly between Compose releases, so re-check a name in the current docs before relying on it. Rows marked *approximation* have no real Android equivalent.
+> Research notes (19/11/2026): checked against the Compose Material 3 `1.5.0` release notes (stable since 18/11/2026) and the Android developer docs. Material Design 3 APIs that are still marked experimental need `@OptIn(ExperimentalMaterial3ExpressiveApi::class)`. API names move quickly between Compose releases, so re-check a name in the current docs before relying on it. Rows marked *approximation* have no real Android equivalent.
 
 #### Colors and themes
 
@@ -599,7 +623,7 @@ This section translates every SwiftUI/iOS API named in this document into its An
 | `Label` (symbol + text) in toolbars | `IconButton { Icon(imageVector, contentDescription = "…") }`. Symbol and text together: `TextButton`/`Button` with an `Icon` before the `Text`, or `ExtendedFloatingActionButton`. For text-only buttons ("Select", "Done"): `TextButton { Text("Select") }` with no icon. |
 | `Label` in a menu | `DropdownMenuItem(text = …, leadingIcon = …, onClick = …)`. |
 | `contextMenu` modifier | Compose has no native context menu. Touch: `Modifier.combinedClickable(onClick, onLongClick, onLongClickLabel)` that opens a menu, with `LocalHapticFeedback.current.performHapticFeedback(HapticFeedbackType.LongPress)`. Mouse right-click: `Modifier.pointerInput` that reads `PointerEvent.buttons.isSecondaryPressed` (the desktop-only `Modifier.onClick(matcher = PointerMatcher.mouse(PointerButton.Secondary))` is not supported on Android). Both open the same menu, anchored to the touch/click position. |
-| Menu container | `DropdownMenuPopup` containing `DropdownMenuGroup`s (Material 3 Expressive menu, `androidx.compose.material3` 1.5). One `DropdownMenuGroup` per category of "Categories"; the gap between groups takes the place of the `Divider()`. Fallback, or for a single-group menu: `DropdownMenu` with `HorizontalDivider()` between categories (`Divider` is deprecated). |
+| Menu container | `DropdownMenuPopup` containing `DropdownMenuGroup`s (Material Design 3 menu, `androidx.compose.material3` 1.5). One `DropdownMenuGroup` per category of "Categories"; the gap between groups takes the place of the `Divider()`. Fallback, or for a single-group menu: `DropdownMenu` with `HorizontalDivider()` between categories (`Divider` is deprecated). |
 | `Divider` | `HorizontalDivider` (`VerticalDivider` for the other axis). |
 | `ControlGroup` | *Approximation.* A `Row` of icon items placed in the menu's content slot, or, outside of a menu, a `ButtonGroup`. |
 | Nested menu (arrow) | An item with `trailingIcon = Icons.AutoMirrored.Filled.KeyboardArrowRight` that opens a second menu anchored to it. |
@@ -638,7 +662,7 @@ This section translates every SwiftUI/iOS API named in this document into its An
 | Toasts (`unionst/union-toast`, Liquid Glass) | `SnackbarHost` + `SnackbarHostState` in the `Scaffold`: it shows one snackbar at a time and queues the others, like the iOS toasts (only the web stacks, up to 3). One line, styled by type: default, green (success), red (error, `Color(0xFFA02C2E)` fill with a white label, see "Contrast"). Not `android.widget.Toast` (its custom views are no longer shown). |
 | `redacted(reason: .placeholder)` | Compose has no skeleton modifier for phones (Accompanist's is deprecated; Wear's `Modifier.placeholder` is Wear only). Write one `Modifier.skeleton(visible)` that draws a dark gray rounded rectangle over the real component, which stays in composition with placeholder data so that shapes remain the same, with **no animation**. Do not use `LoadingIndicator` or shimmer libraries. |
 | Disabled toolbar buttons while loading | `enabled = false` on the same buttons. |
-| Micro-animations, 150-300 ms, ease-out | Material 3 Expressive uses springs by default (`MotionScheme.expressive()`): for Nafyn's own state changes, use `tween(durationMillis = 150..300, easing = EaseOut)`, with `animateColorAsState`, `AnimatedVisibility`, `animateContentSize`. |
+| Micro-animations, 150-300 ms, ease-out | Material Design 3 uses springs by default (`MotionScheme.expressive()`): for Nafyn's own state changes, use `tween(durationMillis = 150..300, easing = EaseOut)`, with `animateColorAsState`, `AnimatedVisibility`, `animateContentSize`. |
 | List elements gliding | `Modifier.animateItem()` in `LazyColumn`/`LazyRow`/grids. |
 | Cover art colors blending | `animateColorAsState` on each color of the mesh gradient and of the text. |
 | Reduce Motion | Android has no dedicated setting: "Remove animations" sets `Settings.Global.ANIMATOR_DURATION_SCALE` to `0`. Compose animations already finish instantly at `0`, but custom loops, delays and the mesh gradient must be checked by hand. Read it with `Settings.Global.getFloat(contentResolver, ANIMATOR_DURATION_SCALE, 1f)` (default `1f` when missing) and expose it with a `CompositionLocal`, re-read on resume, on configuration change, or with a `ContentObserver`, or it goes stale. |
@@ -648,7 +672,7 @@ This section translates every SwiftUI/iOS API named in this document into its An
 | SwiftUI | Jetpack Compose |
 | --- | --- |
 | `MeshGradient` | `MeshGradientPainter` (`androidx.compose.ui.graphics`, Compose 1.12+, drawn with `Canvas.drawMesh` on Android 14+), applied with `Modifier.paint(...)` and animated by moving the vertices from an `rememberInfiniteTransition`. Below Android 14: an AGSL `RuntimeShader` (Android 13+) or overlapping animated radial gradients (`Brush.radialGradient`), as an *approximation*. Check the real fallback of `MeshGradientPainter` on older versions before shipping. |
-| Liquid Glass (toolbars, lyrics controls, toasts) | *Approximation.* Android has no system glass material. Use Material 3 Expressive surfaces: `HorizontalFloatingToolbar` / `FloatingToolbar`, `FloatingActionButtonMenu`, or `ButtonGroup`, over a translucent container color. `Modifier.blur` only blurs the element's own content, never the backdrop behind it. A real backdrop blur/glass needs the Haze library (`dev.chrisbanes.haze`, `haze-blur` / `haze-glass`). Haze is optional: adopting it is a decision for the Android app, not a requirement of this document. |
+| Liquid Glass (toolbars, lyrics controls, toasts) | *Approximation.* Android has no system glass material. Use Material Design 3 surfaces: `HorizontalFloatingToolbar` / `FloatingToolbar`, `FloatingActionButtonMenu`, or `ButtonGroup`, over a translucent container color. `Modifier.blur` only blurs the element's own content, never the backdrop behind it. A real backdrop blur/glass needs the Haze library (`dev.chrisbanes.haze`, `haze-blur` / `haze-glass`). Haze is optional: adopting it is a decision for the Android app, not a requirement of this document. |
 | Lyrics tap-and-hold ("Share lyrics") | `combinedClickable(onLongClick = …)`. |
 | Lyrics "Translate" (Foundation Models) | ML Kit on-device Translation (`com.google.mlkit:translate`: `Translation.getClient(TranslatorOptions…)`, `downloadModelIfNeeded()`, then `translate()`; models download once, then work offline), with ML Kit Language Identification for the source language. Target: the app locale (`TranslateLanguage.fromLanguageTag(...)`). Optional: the ML Kit GenAI Prompt API (Gemini Nano through AICore) is limited to supported devices, has quotas, and no background execution, so it is never the only path. |
 | Lyrics "Romanize" (Foundation Models) | `android.icu.text.Transliterator.getInstance("Any-Latin")` (rule based, offline, no download), then `.transliterate(text)`. Result is the simplified version asked for. Limitation: ICU reads Han characters as Mandarin pinyin, so Japanese kanji are not read the Japanese way. |
