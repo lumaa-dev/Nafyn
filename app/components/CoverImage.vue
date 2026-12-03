@@ -17,7 +17,7 @@ import noCover from "~/assets/no-cover.png";
 // One observer and one small download queue for every CoverImage on the page: a library grid of two hundred
 // covers must neither start two hundred requests at once (the first screen's covers would queue behind the
 // rest) nor load anything far off-screen.
-const MAX_CONCURRENT = 6;
+const MAX_CONCURRENT = 4;
 const LOAD_TIMEOUT_MS = 10_000;
 const RETRY_DELAYS_MS = [2_500, 6_000];
 

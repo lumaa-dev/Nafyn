@@ -217,6 +217,8 @@ function statements(tableOptions: string): string[] {
         reel_status         ENUM('none', 'queued', 'rendering', 'ready', 'failed') NOT NULL DEFAULT 'none',
         reel_path           VARCHAR(255) NULL DEFAULT NULL,
         reel_error          TEXT NULL DEFAULT NULL,
+        -- the language the video was asked for in (en | fr), read by the render later on
+        reel_locale         VARCHAR(5) NOT NULL DEFAULT 'en',
         created_at          TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
         PRIMARY KEY (user_id, bucket_year),
         KEY idx_uys_reel_status (reel_status)

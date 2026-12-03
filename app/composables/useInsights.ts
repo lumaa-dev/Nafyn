@@ -111,6 +111,8 @@ export interface HighlightReel {
 export function useInsights() {
     // the cookie already carries the "Bearer " prefix (set that way at login), so it is passed verbatim
     const token = useAuthToken().token.value ?? "";
+    // the language of the reel video, which the server renders text into
+    const { locale } = useI18n();
     const auth = { Authorization: token };
 
     return {
@@ -142,7 +144,7 @@ export function useInsights() {
         reel: (year: number) => $fetch<HighlightReel>(`/api/v1/insights/reel/${year}`, { headers: auth }),
 
         requestReelVideo: (year: number) =>
-            $fetch<{ reelStatus: string }>(`/api/v1/insights/reel/${year}`, { method: "POST", headers: auth }),
+            $fetch<{ reelStatus: string }>(`/api/v1/insights/reel/${year}`, { method: "POST", headers: auth, query: { locale: locale.value } }),
 
         reelVideoUrl: (year: number) =>
             `/api/v1/insights/reel/${year}/asset?token=${encodeURIComponent(token)}`,

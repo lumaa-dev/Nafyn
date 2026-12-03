@@ -1,3 +1,4 @@
+import { registerBusyProbe } from "../utils/activity";
 import { RequestCancelledError } from "../utils/requestCancel";
 
 // runs requests through the Soulseek/MusicBrainz pipeline one at a time; the rest wait in FIFO order
@@ -25,6 +26,9 @@ interface Waiter {
 
 let running = 0;
 const waiting: Waiter[] = [];
+
+// background jobs step aside while a download runs (see utils/activity.ts)
+registerBusyProbe(() => running > 0);
 
 function drain(): void {
     while (running < MAX_CONCURRENT_DOWNLOADS && waiting.length > 0) {

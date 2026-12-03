@@ -5,55 +5,36 @@
 //   * the in-app reel player (app/components/insights/ReelPlayer.vue) is the animated-statistics experience -
 //     it plays in the browser, streams excerpts from the user's own library and needs no rendering at all,
 //     so it is available the moment the snapshot exists;
-//   * this module produces the *shareable file*: a montage of album art and short audio excerpts of the
-//     year's top tracks, with the headline numbers burnt in, that a user can post somewhere Nafyn isn't.
+//   * this module produces the *shareable file*: a 9:16 video in the look of Apple Music Replay (a card per
+//     highlight, picture bands rushing between them, excerpts of the user's top tracks underneath), in the language
+//     the video was requested in. The look is server/utils/reel/, the machinery server/utils/video/.
 //
 // Rendering is opt-in per user per year because it is by far the most expensive thing this process does, and
 // it runs strictly one at a time - a self-hosted Nafyn is usually sharing a CPU with everything else on the
-// box, and a December stampede of parallel ffmpeg jobs would make the whole app unusable.
+// box, and a December stampede of parallel renders would make the whole app unusable. It also gives the event loop a
+// turn after every frame and keeps ffmpeg to two threads, so playback and requests keep moving meanwhile.
 import { randomUUID } from "node:crypto";
 import { join, resolve, sep } from "node:path";
-import { rm, writeFile, access } from "node:fs/promises";
+import { rm, access, rename, copyFile } from "node:fs/promises";
 import { constants } from "node:fs";
-import ffmpeg from "fluent-ffmpeg";
-import ffmpegPath from "ffmpeg-static";
+import type { Image } from "@napi-rs/canvas";
 import { getLibrariesDb } from "./db";
 import { getYearSnapshot, type ReelStatus } from "./insightsSnapshot";
-import { assertUuid } from "~~/server/utils/ids";
+import { assertUuid, isUuid } from "~~/server/utils/ids";
 import { ensureDir } from "../utils/ensureDir";
-
-if (ffmpegPath) {
-    ffmpeg.setFfmpegPath(ffmpegPath);
-}
+import { getCachedCover } from "../utils/coverArtCache";
+import { parseCoverArtUrl, toArchiveCoverUrl } from "../utils/coverUrl";
+import { mediaCoverFilePath } from "../utils/mediaCover";
+import { resolveArtistImage } from "../utils/artistImage";
+import { loadImage, renderComposition } from "../utils/video";
+import { buildReelComposition, pickReelLocale, type ReelAudio, type ReelInput, type ReelLocale } from "../utils/reel";
 
 const REEL_DIR = join(process.cwd(), ".data", "reels");
 const TMP_DIR = join(process.cwd(), ".data", "tmp");
-const FONT_PATH = join(process.cwd(), "app", "assets", "fonts", "InstrumentSerif-Regular.ttf");
-const NO_COVER_PATH = join(process.cwd(), "app", "assets", "no-cover.png");
 
-const SLIDE_COUNT = 8;
-const SLIDE_SECONDS = 6;
-// DESIGN.md "Sharing": everything shared as a picture is 9:16 (stories), 1080 x 1920
-const VIDEO_WIDTH = 1080;
-const VIDEO_HEIGHT = 1920;
-// the sharp cover in the middle of each slide, square, with the blurred one filling the frame behind it
-const COVER_SIZE = 900;
-const COVER_Y = 330;
-const EXCERPT_START_RATIO = 0.3;
-const MAX_COVER_BYTES = 8 * 1024 * 1024;
-const COVER_FETCH_TIMEOUT_MS = 10_000;
-const MAX_REDIRECTS = 5;
-
-// SECURITY: cover art URLs live in the `media` table, where they were written by the download pipeline from
-// MusicBrainz metadata. Fetching them server-side is a request this process makes to a URL it did not
-// author, which is the definition of an SSRF sink - so hosts are allowlisted, the scheme is forced to HTTPS,
-// and redirects are followed by hand so every hop is re-checked rather than trusted.
-const COVER_HOST_ALLOWLIST = ["coverartarchive.org", "archive.org"];
-
-function isAllowedCoverUrl(url: URL): boolean {
-    if (url.protocol !== "https:") return false;
-    return COVER_HOST_ALLOWLIST.some((host) => url.hostname === host || url.hostname.endsWith(`.${host}`));
-}
+const TOP_TRACKS = 25;
+// ffmpeg's share of the machine while a reel renders
+const RENDER_THREADS = 2;
 
 /**
  * Where a user's reel for a year lives.
@@ -93,7 +74,7 @@ async function setReelStatus(userId: string, year: number, status: ReelStatus, e
 }
 
 /** Queues a render. Returns the new status so the caller can tell "queued now" from "already running". */
-export async function queueReel(userId: string, year: number): Promise<ReelStatus> {
+export async function queueReel(userId: string, year: number, locale: ReelLocale = "en"): Promise<ReelStatus> {
     const snapshot = await getYearSnapshot(userId, year);
     if (!snapshot) {
         throw createError({ statusCode: 404, statusMessage: "No year-end snapshot to build a reel from yet" });
@@ -103,6 +84,8 @@ export async function queueReel(userId: string, year: number): Promise<ReelStatu
     if (snapshot.reelStatus === "queued" || snapshot.reelStatus === "rendering") return snapshot.reelStatus;
 
     await setReelStatus(userId, year, "queued", { error: null });
+    // the language of the video is chosen when it is asked for; the render happens later, on the scheduler
+    await getLibrariesDb().prepare(`UPDATE user_year_snapshots SET reel_locale = :locale WHERE user_id = :userId AND bucket_year = :year`).run({ locale, userId, year });
     return "queued";
 }
 
@@ -136,127 +119,9 @@ export async function renderQueuedReels(): Promise<void> {
     }
 }
 
-interface SlideSource {
-    rank: number,
-    title: string,
-    subtitle: string,
-    coverUrl: string | null,
-    audioPath: string | null,
-    durationSeconds: number
-}
-
-/**
- * Resolves the top tracks of the snapshot to things ffmpeg can actually read: a local audio file the user
- * still owns, and a cover art URL.
- *
- * Tracks the user has since removed from their library are skipped rather than rendered silently - the reel
- * is built from files, and there is no file.
- */
-async function collectSlides(userId: string, year: number): Promise<SlideSource[]> {
-    const snapshot = await getYearSnapshot(userId, year);
-    if (!snapshot) throw new Error("snapshot missing");
-
-    const topTracks = snapshot.payload.top.track.slice(0, SLIDE_COUNT * 2);
-    if (topTracks.length === 0) throw new Error("no tracks in snapshot");
-
-    const placeholders = topTracks.map(() => "?").join(", ");
-    const rows = await getLibrariesDb().prepare(`
-        SELECT m.id, m.title, m.artistName, m.coverArt, m.duration, le.filePath
-        FROM media m
-        JOIN library_entries le ON le.mediaId = m.id AND le.userId = ?
-        WHERE m.id IN (${placeholders})
-    `).all<{ id: string, title: string, artistName: string, coverArt: string | null, duration: number, filePath: string }>(
-        userId, ...topTracks.map((t) => t.entityId)
-    );
-
-    const byId = new Map(rows.map((r) => [r.id, r]));
-
-    const slides: SlideSource[] = [];
-    for (const track of topTracks) {
-        const media = byId.get(track.entityId);
-        if (!media) continue;
-
-        slides.push({
-            rank: track.rank,
-            title: media.title,
-            subtitle: media.artistName,
-            coverUrl: media.coverArt,
-            audioPath: media.filePath,
-            durationSeconds: Number(media.duration) || 0
-        });
-
-        if (slides.length >= SLIDE_COUNT) break;
-    }
-
-    if (slides.length === 0) throw new Error("none of the year's top tracks are still in the library");
-    return slides;
-}
-
-/** Fetches one cover image, validating every redirect hop against the allowlist. Returns null on any doubt. */
-async function fetchCover(rawUrl: string, destDir: string): Promise<string | null> {
-    let url: URL;
-    try {
-        url = new URL(rawUrl);
-    } catch {
-        return null;
-    }
-
-    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-        if (!isAllowedCoverUrl(url)) return null;
-
-        let response: Response;
-        try {
-            response = await fetch(url, {
-                redirect: "manual",
-                signal: AbortSignal.timeout(COVER_FETCH_TIMEOUT_MS)
-            });
-        } catch {
-            return null;
-        }
-
-        if (response.status >= 300 && response.status < 400) {
-            const location = response.headers.get("location");
-            if (!location) return null;
-            // resolved against the current URL, then re-checked at the top of the next iteration - this is
-            // the whole reason redirects aren't left to fetch()
-            url = new URL(location, url);
-            continue;
-        }
-
-        if (!response.ok) return null;
-
-        const type = response.headers.get("content-type") ?? "";
-        if (!type.startsWith("image/")) return null;
-
-        const buffer = Buffer.from(await response.arrayBuffer());
-        if (buffer.length === 0 || buffer.length > MAX_COVER_BYTES) return null;
-
-        const path = join(destDir, `${randomUUID()}.img`);
-        await writeFile(path, buffer);
-        return path;
-    }
-
-    return null;
-}
-
-function runFfmpeg(configure: (command: ffmpeg.FfmpegCommand) => ffmpeg.FfmpegCommand, outputPath: string): Promise<void> {
-    return new Promise((resolvePromise, reject) => {
-        configure(ffmpeg())
-            .on("error", reject)
-            .on("end", () => resolvePromise())
-            .save(outputPath);
-    });
-}
-
-// ffmpeg's drawtext takes its text inline in a filter string, where ':', '\' and quotes are syntax. Escaping
-// is what stops a track title from rewriting the filtergraph.
-function escapeDrawText(value: string): string {
-    return value
-        .replace(/\\/g, "\\\\")
-        .replace(/'/g, "\u2019")
-        .replace(/:/g, "\\:")
-        .replace(/%/g, "\\%")
-        .slice(0, 60);
+interface TrackRow {
+    id: string, title: string, artistName: string, artistMbid: string | null, albumId: string | null,
+    coverArt: string | null, hasCustomCover: number, duration: number, filePath: string
 }
 
 async function fileExists(path: string): Promise<boolean> {
@@ -268,101 +133,170 @@ async function fileExists(path: string): Promise<boolean> {
     }
 }
 
-/** one slide: a still cover, a 6-second excerpt, and the rank/title/artist burnt in */
-async function renderSlide(slide: SlideSource, imagePath: string, outputPath: string, hasFont: boolean): Promise<void> {
-    const startSeconds = Math.max(0, Math.floor(slide.durationSeconds * EXCERPT_START_RATIO));
+// SECURITY: picture URLs come from rows the pipeline wrote from MusicBrainz data and from artist-photo lookups; the
+// toolkit fetches them only from these hosts, over https, re-checking every redirect (see server/utils/video/images.ts)
+const PICTURE_HOSTS = ["coverartarchive.org", "archive.org", "theaudiodb.com", "wikimedia.org", "wikipedia.org", "last.fm", "lastfm.freetls.fastly.net"];
 
-    // 9:16: the cover blown up to fill the frame, blurred and darkened, under the cover itself (a square, never
-    // stretched); the rank, title and artist below it, white on that dark ground so they read over any artwork
-    const textX = Math.round((VIDEO_WIDTH - COVER_SIZE) / 2);
-    const textY = COVER_Y + COVER_SIZE + 90;
-    const filters = [
-        `split=2[bg][fg]`,
-        `[bg]scale=${VIDEO_WIDTH}:${VIDEO_HEIGHT}:force_original_aspect_ratio=increase,crop=${VIDEO_WIDTH}:${VIDEO_HEIGHT},boxblur=40:3,eq=brightness=-0.35[back]`,
-        `[fg]scale=${COVER_SIZE}:${COVER_SIZE}:force_original_aspect_ratio=increase,crop=${COVER_SIZE}:${COVER_SIZE}[front]`,
-        `[back][front]overlay=x=${textX}:y=${COVER_Y}`
-    ];
-    // one filtergraph: the branches above are `;`-separated, the text is drawn on the overlay's output, over a
-    // band darkened once more (a bright cover blurred stays bright: white text needs a dark ground under it)
-    const chain = [
-        filters.join(";"),
-        `drawbox=x=0:y=${COVER_Y + COVER_SIZE}:w=${VIDEO_WIDTH}:h=${VIDEO_HEIGHT - COVER_Y - COVER_SIZE}:color=black@0.55:t=fill`
-    ];
+/** a cover as a drawable picture: the track's own uploaded cover, else the cached archive cover, else a checked download */
+async function loadCover(url: string | null, customMediaId?: string | null, size: 500 | 1000 = 500): Promise<Image | null> {
+    if (customMediaId) {
+        const custom = await loadImage({ path: mediaCoverFilePath(customMediaId) });
+        if (custom) return custom;
+    }
+    if (!url) return null;
 
-    if (hasFont) {
-        const font = FONT_PATH.replace(/\\/g, "/").replace(/:/g, "\\:");
-        chain.push(
-            `drawtext=fontfile='${font}':text='#${slide.rank}':fontsize=72:fontcolor=0xe0a666:x=${textX}:y=${textY}`,
-            `drawtext=fontfile='${font}':text='${escapeDrawText(slide.title)}':fontsize=64:fontcolor=white:x=${textX}:y=${textY + 110}`,
-            `drawtext=fontfile='${font}':text='${escapeDrawText(slide.subtitle)}':fontsize=44:fontcolor=white:x=${textX}:y=${textY + 200}`
-        );
+    const parsed = parseCoverArtUrl(url);
+    if (parsed) {
+        const cached = await getCachedCover(parsed.kind, parsed.id, size);
+        if (cached && cached !== "missing") {
+            const image = await loadImage({ path: cached.path });
+            if (image) return image;
+        }
+    }
+    return loadImage({ url: toArchiveCoverUrl(url), options: { allowHosts: PICTURE_HOSTS } });
+}
+
+async function loadArtistPicture(mbid: string | null, name: string): Promise<Image | null> {
+    if (!mbid || !isUuid(mbid)) return null;
+    try {
+        const url = await resolveArtistImage(mbid, name);
+        return url ? await loadImage({ url, options: { allowHosts: PICTURE_HOSTS } }) : null;
+    } catch {
+        return null;
+    }
+}
+
+function daysInYear(year: number): number {
+    return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 366 : 365;
+}
+
+/**
+ * Everything the reel says and shows, gathered for one user and year: the frozen snapshot, the pictures (covers from
+ * the local cover cache, the artist's photo), and an audio file for each card from the user's own library.
+ *
+ * What the user no longer has is left out, not faked: a card without its picture falls back to a colour, a card
+ * without a playable file is silent.
+ */
+async function collectReelInput(userId: string, year: number, locale: ReelLocale): Promise<ReelInput> {
+    const snapshot = await getYearSnapshot(userId, year);
+    if (!snapshot) throw new Error("snapshot missing");
+    const { totals, top } = snapshot.payload;
+    if (top.track.length === 0 && top.artist.length === 0) throw new Error("nothing was listened to that year");
+
+    const topTracks = top.track.slice(0, TOP_TRACKS);
+    const rows = topTracks.length === 0 ? [] : await getLibrariesDb().prepare(`
+        SELECT m.id, m.title, m.artistName, m.artistMbid, m.albumId, m.coverArt, m.hasCustomCover, m.duration, le.filePath
+        FROM media m
+        JOIN library_entries le ON le.mediaId = m.id AND le.userId = ?
+        WHERE m.id IN (${topTracks.map(() => "?").join(", ")})
+    `).all<TrackRow>(userId, ...topTracks.map((t) => t.entityId));
+    const byId = new Map(rows.map((r) => [r.id, r]));
+
+    // the file of the first of the top tracks (in rank order) that satisfies `match` and still exists
+    const audioFor = async (match: (row: TrackRow) => boolean): Promise<ReelAudio | null> => {
+        for (const entity of topTracks) {
+            const row = byId.get(entity.entityId);
+            if (row && match(row) && await fileExists(row.filePath)) return { path: row.filePath, durationSeconds: Number(row.duration) || 0 };
+        }
+        return null;
+    };
+    const coverOf = (row: TrackRow | undefined, size: 500 | 1000 = 500) => row ? loadCover(row.coverArt, row.hasCustomCover ? row.id : null, size) : Promise.resolve(null);
+
+    const topTrackEntity = top.track[0];
+    const topTrackRow = topTrackEntity ? byId.get(topTrackEntity.entityId) : undefined;
+    const topArtistEntity = top.artist[0];
+    const topAlbumEntity = top.album[0];
+
+    const artistRow = topArtistEntity ? rows.find((r) => r.artistMbid === topArtistEntity.entityId || r.artistName === topArtistEntity.title) : undefined;
+    const albumTrackRow = topAlbumEntity ? rows.find((r) => r.albumId === topAlbumEntity.entityId) : undefined;
+
+    const [artistPicture, albumCover, trackCover, mainAudio, artistAudio, albumAudio, trackAudio] = await Promise.all([
+        topArtistEntity ? loadArtistPicture(artistRow?.artistMbid ?? topArtistEntity.entityId, topArtistEntity.title ?? "") : null,
+        topAlbumEntity ? loadCover(topAlbumEntity.cover ?? albumTrackRow?.coverArt ?? null, null, 1000) : null,
+        coverOf(topTrackRow, 1000),
+        audioFor(() => true),
+        topArtistEntity ? audioFor((r) => r.artistMbid === topArtistEntity.entityId || r.artistName === topArtistEntity.title) : null,
+        topAlbumEntity ? audioFor((r) => r.albumId === topAlbumEntity.entityId) : null,
+        topTrackRow ? audioFor((r) => r.id === topTrackRow.id) : null
+    ]);
+
+    // the artist has no photo: their best cover stands in
+    const artistImage = artistPicture ?? (artistRow ? await coverOf(artistRow, 1000) : null);
+
+    // the other pictures filling the bands between cards
+    const pool: Image[] = [];
+    for (const row of rows.slice(1, 9)) {
+        const picture = await coverOf(row);
+        if (picture) pool.push(picture);
+        if (pool.length >= 5) break;
     }
 
-    await runFfmpeg((command) => command
-        .input(imagePath).inputOptions("-loop", "1")
-        .input(slide.audioPath!).inputOptions("-ss", String(startSeconds))
-        .outputOptions(
-            "-t", String(SLIDE_SECONDS),
-            "-vf", chain.join(","),
-            "-r", "25",
-            "-c:v", "libx264",
-            "-pix_fmt", "yuv420p",
-            "-c:a", "aac",
-            "-b:a", "128k",
-            "-ar", "44100",
-            "-ac", "2",
-            // every slide must come out with identical stream parameters, or the concat demuxer refuses to
-            // join them
-            "-shortest"
-        ), outputPath);
+    const monthRows = await getLibrariesDb().prepare(`
+        SELECT bucket_month AS month, display_title AS artist
+        FROM user_entity_stats_monthly
+        WHERE user_id = ? AND bucket_year = ? AND entity_type = 'artist' AND rank_in_bucket = 1 AND display_title IS NOT NULL
+        ORDER BY bucket_month ASC
+    `).all<{ month: number, artist: string }>(userId, year);
+
+    return {
+        year,
+        locale,
+        totalMinutes: totals.totalMinutes,
+        perDayMinutes: totals.totalMinutes / daysInYear(year),
+        uniqueTracks: totals.uniqueTracks,
+        uniqueArtists: totals.uniqueArtists,
+        uniqueAlbums: totals.uniqueAlbums,
+        streakDays: totals.longestStreakDays,
+        artist: topArtistEntity ? {
+            name: topArtistEntity.title ?? "?",
+            minutes: topArtistEntity.minutes,
+            image: artistImage,
+            audio: artistAudio
+        } : undefined,
+        album: topAlbumEntity ? {
+            title: topAlbumEntity.title ?? "?",
+            artist: topAlbumEntity.subtitle ?? "",
+            minutes: topAlbumEntity.minutes,
+            cover: albumCover,
+            topTrack: albumTrackRow?.title ?? null,
+            audio: albumAudio
+        } : undefined,
+        track: topTrackEntity ? {
+            title: topTrackEntity.title ?? topTrackRow?.title ?? "?",
+            artist: topTrackEntity.subtitle ?? topTrackRow?.artistName ?? "",
+            plays: topTrackEntity.playCount,
+            cover: trackCover,
+            audio: trackAudio
+        } : undefined,
+        months: monthRows.map((r) => ({ month: Number(r.month), artist: r.artist })),
+        pool,
+        mainAudio
+    };
 }
 
 export async function renderReel(userId: string, year: number): Promise<string> {
     const outputPath = reelFilePath(userId, year);
+    const row = await getLibrariesDb().prepare(`SELECT reel_locale FROM user_year_snapshots WHERE user_id = ? AND bucket_year = ?`).get<{ reel_locale: string | null }>(userId, year);
+    const locale = pickReelLocale(row?.reel_locale);
+
     await setReelStatus(userId, year, "rendering", { error: null });
-
-    const workDir = join(TMP_DIR, `reel-${randomUUID()}`);
-    await ensureDir(workDir);
     await ensureDir(REEL_DIR);
+    await ensureDir(TMP_DIR);
 
+    // rendered beside the final file and renamed into place: a half-written reel is never what a download serves
+    const partial = join(TMP_DIR, `reel-${randomUUID()}.mp4`);
     try {
-        const slides = await collectSlides(userId, year);
-        const hasFont = await fileExists(FONT_PATH);
-        const hasFallbackCover = await fileExists(NO_COVER_PATH);
-
-        const slidePaths: string[] = [];
-
-        for (const [index, slide] of slides.entries()) {
-            if (!slide.audioPath || !await fileExists(slide.audioPath)) continue;
-
-            let imagePath = slide.coverUrl ? await fetchCover(slide.coverUrl, workDir) : null;
-            if (!imagePath && hasFallbackCover) imagePath = NO_COVER_PATH;
-            // no artwork and no fallback asset: skip rather than render a black square
-            if (!imagePath) continue;
-
-            const slidePath = join(workDir, `slide-${index}.mp4`);
-            await renderSlide(slide, imagePath, slidePath, hasFont);
-            slidePaths.push(slidePath);
-        }
-
-        if (slidePaths.length === 0) throw new Error("no slides could be rendered");
-
-        // concat demuxer over a list file; paths are ours, but they still get single-quote-escaped because
-        // the list format treats quotes as syntax
-        const listPath = join(workDir, "slides.txt");
-        await writeFile(listPath, slidePaths.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join("\n"));
-
-        await runFfmpeg((command) => command
-            .input(listPath)
-            .inputOptions("-f", "concat", "-safe", "0")
-            // every slide was encoded with the same parameters above, so the streams copy straight through
-            // and the join costs nothing
-            .outputOptions("-c", "copy", "-movflags", "+faststart"), outputPath);
-
+        const input = await collectReelInput(userId, year, locale);
+        const composition = buildReelComposition(input);
+        await renderComposition(composition, { output: partial, threads: RENDER_THREADS });
+        await rename(partial, outputPath).catch(async () => {
+            // another filesystem (a mounted .data/tmp): copy instead
+            await copyFile(partial, outputPath);
+        });
         await setReelStatus(userId, year, "ready", { path: `${userId}-${year}.mp4`, error: null });
         return outputPath;
     } finally {
-        await rm(workDir, { recursive: true, force: true }).catch(() => {});
+        await rm(partial, { force: true }).catch(() => {});
     }
 }
 

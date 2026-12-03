@@ -24,6 +24,7 @@
     "test": "bun test tests",
     "search:record": "bun scripts/record-search-fixtures.ts",
     "openapi": "bun scripts/generate-openapi.ts",
+    "reel:preview": "bun scripts/reel-preview.ts",
     "rec:mixes": "bun scripts/rec-mixes.ts",
     "rec:simulate": "bun scripts/rec-simulate.ts",
     "rec:evaluate": "bun scripts/rec-evaluate.ts"
@@ -33,6 +34,7 @@
     "@braccato/highlight": "0.3.2",
     "@braccato/parsers": "0.4.3",
     "@braccato/types": "1.1.0",
+    "@napi-rs/canvas": "^1.2.1",
     "@nuxt/content": "3.17.0",
     "@nuxt/eslint": "1.17.0",
     "@nuxtjs/i18n": "10.6.0",

@@ -16,6 +16,11 @@ function config() {
     };
 }
 
+function poolSize(): number {
+    const value = Number(process.env.MYSQL_POOL_SIZE);
+    return Number.isInteger(value) && value >= 2 && value <= 200 ? value : 20;
+}
+
 function getPool(): mysql.Pool {
     if (!pool) {
         pool = mysql.createPool({
@@ -29,7 +34,9 @@ function getPool(): mysql.Pool {
             // table, which stores epoch-ms in BIGINT columns.
             timezone: "Z",
             waitForConnections: true,
-            connectionLimit: 10
+            // one request is several queries, and a library page, a stream's access check, the schedulers and a download all
+            // want a connection at once: 10 made them queue behind each other (MYSQL_POOL_SIZE, default 20)
+            connectionLimit: poolSize()
         });
 
         // ...and pin the SERVER session to UTC too. These are two different things, and conflating them is

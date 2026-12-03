@@ -17,7 +17,8 @@
     "requests": "Demandes",
     "everyoneLibrary": "Bibliothèque de tous",
     "settings": "Paramètres",
-    "insights": "Statistiques",    "discover": "Découvrir"
+    "insights": "Statistiques",
+    "discover": "Découvrir"
   },
   "auth": {
     "login": {
@@ -117,7 +118,16 @@
     "deleteError": "Impossible de supprimer le titre"
   },
   "artist": {
-    "category": { "album": "Albums", "ep": "EP", "single": "Singles", "compilation": "Compilations", "live": "En concert", "remix": "Remixes", "soundtrack": "Bandes originales", "other": "Autres" },
+    "category": {
+      "album": "Albums",
+      "ep": "EP",
+      "single": "Singles",
+      "compilation": "Compilations",
+      "live": "En concert",
+      "remix": "Remixes",
+      "soundtrack": "Bandes originales",
+      "other": "Autres"
+    },
     "discography": "Discographie",
     "viewInMusicbrainz": "Voir dans MusicBrainz",
     "listeners": "{count} auditeurs sur ListenBrainz"
@@ -126,7 +136,12 @@
     "albums": "Albums",
     "artists": "Artistes",
     "tracks": "Titres",
-    "kind": { "track": "Titre", "album": "Album", "ep": "EP", "artist": "Artiste" },
+    "kind": {
+      "track": "Titre",
+      "album": "Album",
+      "ep": "EP",
+      "artist": "Artiste"
+    },
     "best": "Meilleur résultat",
     "loading": "Recherche en cours…",
     "empty": "Aucun résultat.",
@@ -565,11 +580,6 @@
     "title": "Statistiques",
     "empty": "Rien pour l'instant.",
     "unknownEntity": "Inconnu",
-    "tabs": {
-      "weekly": "Cette semaine",
-      "monthly": "Ce mois-ci",
-      "yearly": "Cette année"
-    },
     "stats": {
       "minutes": "Minutes écoutées",
       "plays": "Écoutes",
@@ -594,12 +604,6 @@
       "share": "Répartition des écoutes",
       "other": "Tous les autres"
     },
-    "weekly": {
-      "title": "Votre semaine",
-      "comparison": "Cette semaine et la précédente",
-      "current": "Cette semaine",
-      "previous": "Semaine dernière"
-    },
     "monthly": {
       "title": "Votre mois"
     },
@@ -609,7 +613,8 @@
       "frozen": "Figé le {date}. Voici l'année telle qu'elle s'est terminée.",
       "live": "Mis à jour au fil de vos écoutes. Figé début décembre.",
       "openPackage": "Ouvrir le bilan complet de {year}",
-      "openYear": "Ouvrir {year}"
+      "openYear": "Ouvrir {year}",
+      "countdown": "Votre année musicale {year} s’ouvre le 1er décembre. Le décompte est en cours."
     },
     "gate": {
       "title": "Pas encore assez d'écoutes",
@@ -655,7 +660,7 @@
       "topTrack": "En boucle",
       "outro": "C'était votre",
       "videoTitle": "Vidéo à partager",
-      "videoNote": "Un montage des titres les plus écoutés de l'année : pochettes, courts extraits audio et vos chiffres clés. Le rendu se fait en arrière-plan et prend quelques minutes.",
+      "videoNote": "Une vidéo 9:16 dans le style d’un récapitulatif musical : une carte pour votre année, votre artiste, album et morceau préférés, l’artiste de chaque mois et un résumé, avec de courts extraits de vos morceaux les plus écoutés en fond. Elle est réalisée dans la langue de l’application. Le rendu se fait en arrière-plan et prend quelques minutes.",
       "render": "Créer la vidéo",
       "rerender": "Regénérer la vidéo",
       "status": {
@@ -663,6 +668,9 @@
         "rendering": "Rendu en cours...",
         "failed": "Le rendu a échoué. Réessayez."
       }
+    },
+    "picker": {
+      "year": "Année"
     }
   },
   "edit": {

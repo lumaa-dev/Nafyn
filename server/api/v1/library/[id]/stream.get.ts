@@ -1,8 +1,10 @@
 // serves an owned track's audio file with HTTP Range support, so <audio> can progressively buffer instead of downloading the whole file upfront
-import { createReadStream, statSync } from "node:fs";
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
 import { extname } from "node:path";
 import { findPlayableEntry } from "~~/server/core/library";
 import { verifyAuthToken } from "~~/server/utils/jwt";
+import { beginStream } from "~~/server/utils/activity";
 
 const MIME_TYPES: Record<string, string> = {
     ".mp3": "audio/mpeg",
@@ -13,6 +15,29 @@ const MIME_TYPES: Record<string, string> = {
     ".aac": "audio/aac",
     ".wav": "audio/wav"
 };
+
+// A player reads a song in many ranged requests (the mobile apps ten seconds at a time), and each one used to ask the
+// database again who may play it. The answer is kept for a few seconds: long enough to cover a song's chunks in a
+// burst, short enough that a track taken out of a library or playlist stops playing almost at once (and a deleted
+// file is still caught by the stat below).
+const ACCESS_TTL_MS = 15_000;
+const ACCESS_MAX = 2_000;
+const accessCache = new Map<string, { entry: NonNullable<Awaited<ReturnType<typeof findPlayableEntry>>>, expiresAt: number }>();
+
+async function playableEntry(userId: string, mediaId: string) {
+    const key = `${userId}:${mediaId}`;
+    const hit = accessCache.get(key);
+    if (hit && hit.expiresAt > Date.now()) return hit.entry;
+
+    const entry = await findPlayableEntry(userId, mediaId);
+    if (entry) {
+        if (accessCache.size >= ACCESS_MAX) accessCache.delete(accessCache.keys().next().value!);
+        accessCache.set(key, { entry, expiresAt: Date.now() + ACCESS_TTL_MS });
+    } else {
+        accessCache.delete(key);
+    }
+    return entry;
+}
 
 defineRouteMeta({
     openAPI: {
@@ -118,7 +143,7 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 400, statusMessage: "Missing media ID" });
     }
 
-    const entry = await findPlayableEntry(userId, mediaId);
+    const entry = await playableEntry(userId, mediaId);
     if (!entry) {
         throw createError({ statusCode: 404, statusMessage: "Track not found in your library" });
     }
@@ -127,11 +152,15 @@ export default defineEventHandler(async (event) => {
     // plain 404 rather than letting an ENOENT escape as a 500 carrying a filesystem path in its message.
     let fileSize: number;
     try {
-        fileSize = statSync(entry.filePath).size;
+        fileSize = (await stat(entry.filePath)).size;
     } catch {
         throw createError({ statusCode: 404, statusMessage: "Track file is missing" });
     }
     const mime = MIME_TYPES[extname(entry.filePath).toLowerCase()] ?? "application/octet-stream";
+
+    // while the response is open, background jobs hold back (utils/activity.ts); closed by the socket ending, however it ends
+    const endStream = beginStream();
+    event.node.res.once("close", endStream);
 
     setResponseHeader(event, "Accept-Ranges", "bytes");
     setResponseHeader(event, "Content-Type", mime);

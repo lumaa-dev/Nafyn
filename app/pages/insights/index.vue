@@ -1,15 +1,38 @@
 <template>
   <div class="insights">
-    <nav class="insights-nav">
+    <nav class="insights-nav" :aria-label="$t('insights.title')">
       <h2>{{ $t('insights.title') }}</h2>
+
+      <!-- the year whose months are listed below; picking one only repopulates the list -->
+      <div v-if="now && years.length > 1" class="year-switch" role="group" :aria-label="$t('insights.picker.year')">
+        <button
+          v-for="y in years"
+          :key="y"
+          type="button"
+          :class="{ active: y === browsingYear }"
+          :aria-pressed="y === browsingYear"
+          @click="browsingYear = y"
+        >{{ y }}</button>
+      </div>
+
       <button
-        v-for="tab in tabs"
-        :key="tab.id"
+        v-for="m in (now ? visibleMonths : [])"
+        :key="m.id"
         type="button"
-        :class="{ active: activeTab === tab.id }"
-        @click="activeTab = tab.id"
+        :class="{ active: period.kind === 'month' && period.id === m.id }"
+        :aria-current="period.kind === 'month' && period.id === m.id ? 'true' : undefined"
+        @click="selectMonth(m.id)"
       >
-        {{ tab.label }}
+        {{ m.label }}
+      </button>
+      <button
+        v-if="now && showsYearEntry"
+        type="button"
+        :class="{ active: period.kind === 'year' && period.year === browsingYear }"
+        :aria-current="period.kind === 'year' && period.year === browsingYear ? 'true' : undefined"
+        @click="selectYear(browsingYear)"
+      >
+        {{ browsingYear }}
       </button>
       <NuxtLink to="/insights/replay/current" class="mix-link">{{ $t('insights.replay.link') }}</NuxtLink>
     </nav>
@@ -20,57 +43,8 @@
         <NuxtLink to="/settings">{{ $t('insights.disabled.link') }}</NuxtLink>
       </p>
 
-      <!-- WEEKLY -->
-      <div v-else-if="activeTab === 'weekly'" class="panel">
-        <h1>{{ $t('insights.weekly.title') }}</h1>
-        <p v-if="weekly" class="period">{{ weekly.week }}</p>
-
-        <template v-if="weekly">
-          <div class="tiles">
-            <InsightsStatTile
-              :label="$t('insights.stats.minutes')"
-              :value="weekly.totals.totalMinutes.toLocaleString()"
-              :delta="delta(weekly.totals.totalMinutes, weekly.previousTotals.totalMinutes)"
-              :spark="weekly.series.map(p => p.minutes)"
-            />
-            <InsightsStatTile
-              :label="$t('insights.stats.tracks')"
-              :value="String(weekly.totals.uniqueTracks)"
-              :delta="delta(weekly.totals.uniqueTracks, weekly.previousTotals.uniqueTracks)"
-            />
-            <InsightsStatTile
-              :label="$t('insights.stats.artists')"
-              :value="String(weekly.totals.uniqueArtists)"
-              :delta="delta(weekly.totals.uniqueArtists, weekly.previousTotals.uniqueArtists)"
-            />
-          </div>
-
-          <section class="subsection">
-            <h2>{{ $t('insights.weekly.comparison') }}</h2>
-            <ChartsLineChart
-              :series="weekSeries"
-              :labels="weekdayLabels"
-              :aria-label="$t('insights.weekly.comparison')"
-            />
-          </section>
-
-          <InsightsEnoughDataGate :gate="weekly.gate">
-            <section v-for="type in entityTypes" :key="type" class="subsection">
-              <h2>{{ $t(`insights.top.${type}`) }}</h2>
-              <InsightsTopEntityList
-                v-if="weekly.top[type].length"
-                :entities="weekly.top[type].slice(0, 5)"
-                :metric="type === 'track' ? 'plays' : 'minutes'"
-                show-cover
-              />
-              <p v-else class="empty">{{ $t('insights.empty') }}</p>
-            </section>
-          </InsightsEnoughDataGate>
-        </template>
-      </div>
-
       <!-- MONTHLY -->
-      <div v-else-if="activeTab === 'monthly'" class="panel">
+      <div v-else-if="period.kind === 'month'" class="panel" :class="{ loading }" :aria-busy="loading">
         <h1>{{ $t('insights.monthly.title') }}</h1>
         <p v-if="monthly" class="period">{{ monthly.month }}</p>
 
@@ -110,21 +84,18 @@
         </template>
       </div>
 
-      <!-- YEARLY -->
-      <div v-else class="panel">
+      <!-- YEARLY: a year still being listened to only counts down to December 1st -->
+      <div v-else-if="period.kind === 'year' && phase === 'countdown'" class="panel countdown-panel">
+        <h1>{{ $t('insights.yearly.title') }}</h1>
+        <p class="period">{{ period.year }}</p>
+        <p class="notice">{{ $t('insights.yearly.countdown', { year: period.year }) }}</p>
+        <p class="countdown-value"><ReleaseCountdown :date="yearlyUnlockDay(period.year)" @released="phaseTick++" /></p>
+      </div>
+
+      <div v-else class="panel" :class="{ loading }" :aria-busy="loading">
         <h1>{{ $t('insights.yearly.title') }}</h1>
 
         <template v-if="yearly">
-          <div class="year-switch">
-            <button
-              v-for="y in yearly.availableYears"
-              :key="y"
-              type="button"
-              :class="{ active: y === selectedYear }"
-              @click="selectYear(y)"
-            >{{ y }}</button>
-          </div>
-
           <div class="tiles">
             <InsightsStatTile
               :label="$t('insights.stats.minutes')"
@@ -141,7 +112,7 @@
             <section class="subsection">
               <h2>{{ $t('insights.charts.byMonth') }}</h2>
               <ChartsLineChart
-                :series="[{ name: String(selectedYear), color: '#e0a666', points: yearly.monthlyMinutes }]"
+                :series="[{ name: String(yearly.year), color: '#e0a666', points: yearly.monthlyMinutes }]"
                 :labels="monthLabels"
                 :aria-label="$t('insights.charts.byMonth')"
               />
@@ -167,8 +138,8 @@
               <p v-else class="empty">{{ $t('insights.empty') }}</p>
             </section>
 
-            <NuxtLink :to="`/insights/${selectedYear}`" class="package-link">
-              {{ $t('insights.yearly.openPackage', { year: selectedYear }) }}
+            <NuxtLink :to="`/insights/${yearly.year}`" class="package-link">
+              {{ $t('insights.yearly.openPackage', { year: yearly.year }) }}
             </NuxtLink>
           </InsightsEnoughDataGate>
         </template>
@@ -184,37 +155,75 @@
 import { syncHistorySetting, useHistoryEnabled, onInsightsUpdated } from '~/composables/usePlayTracking';
 import { downloadShareCard } from '~/composables/useShareCard';
 
-// The insights hub. Mirrors settings.vue's shape - a sticky category nav plus one lazily-loaded panel -
-// because these are the two "sections of a bigger thing" screens in the app and they should feel alike.
-type TabId = "weekly" | "monthly" | "yearly";
+// The insights hub: one period picked at a time, a month or a whole year (the shape of the iOS and Android
+// screens). The picker lists the months of the year being browsed - none that haven't started yet - plus the
+// year itself, which stays out of reach until December 1st (from November 1st it only counts down to it,
+// see app/utils/yearlyInsights.ts).
+type Period = { kind: "month", id: string } | { kind: "year", year: number };
 
-const activeTab = ref<TabId>("weekly");
 const entityTypes = ["track", "album", "artist", "playlist"] as const;
 
 const insights = useInsights();
 const historyEnabled = useHistoryEnabled();
+const { locale } = useI18n();
 
-const weekly = ref<Awaited<ReturnType<typeof insights.weekly>> | null>(null);
+// the viewer's clock, read once mounted (and every minute after): what is offered depends on the viewer's own
+// date and zone, which an SSR'd page cannot know, so none of it is rendered on the server
+const now = ref<Date | null>(null);
+const phaseTick = ref(0);
+const today = computed(() => { void phaseTick.value; return now.value ?? new Date(); });
+
+const period = ref<Period>({ kind: "month", id: monthIdentifier(new Date()) });
+const browsingYear = ref<number>(new Date().getFullYear());
+const knownYears = ref<number[]>([]);
+
 const monthly = ref<Awaited<ReturnType<typeof insights.monthly>> | null>(null);
 const yearly = ref<Awaited<ReturnType<typeof insights.yearly>> | null>(null);
-const selectedYear = ref<number>(new Date().getFullYear());
 const sharing = ref(false);
+const loading = ref(false);
 const loadError = ref<unknown>(null);
 
-const tabs = computed(() => ([
-  { id: "weekly" as const, label: $t('insights.tabs.weekly') },
-  { id: "monthly" as const, label: $t('insights.tabs.monthly') },
-  { id: "yearly" as const, label: $t('insights.tabs.yearly') }
-]));
+const phase = computed(() => period.value.kind === "year" ? yearlyPhase(period.value.year, today.value) : "open");
+const showsYearEntry = computed(() => yearlyPhase(browsingYear.value, today.value) !== "hidden");
 
-const weekdayLabels = computed(() => weekly.value?.series.map((p) => p.date.slice(5)) ?? []);
+const years = computed(() => {
+  const set = new Set<number>([...knownYears.value, today.value.getFullYear()]);
+  return [...set].sort((a, b) => b - a);
+});
+
 const monthLabels = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];
 
-// the previous week is drawn muted and dashed so the eye reads the solid line as "now"
-const weekSeries = computed(() => weekly.value ? [
-  { name: $t('insights.weekly.previous'), color: "#666666", points: weekly.value.previousSeries.map((p) => p.minutes), muted: true },
-  { name: $t('insights.weekly.current'), color: "#e0a666", points: weekly.value.series.map((p) => p.minutes) }
-] : []);
+// the months of `browsingYear` that have started, January first
+const visibleMonths = computed(() => {
+  const latest = monthIdentifier(today.value);
+  const out: { id: string, label: string }[] = [];
+  for (let m = 1; m <= 12; m++) {
+    const id = `${String(browsingYear.value).padStart(4, "0")}-${String(m).padStart(2, "0")}`;
+    if (id > latest) break;
+    out.push({ id, label: new Date(browsingYear.value, m - 1, 1).toLocaleDateString(locale.value, { month: "long" }) });
+  }
+  return out;
+});
+
+function selectMonth(id: string) {
+  period.value = { kind: "month", id };
+}
+
+function selectYear(year: number) {
+  period.value = { kind: "year", year };
+}
+
+// browsing another year moves the selection with it, so the panel never shows a period the picker no longer lists
+watch(browsingYear, (year) => {
+  const current = period.value;
+  if (current.kind === "year") {
+    if (current.year !== year) selectYear(year);
+    return;
+  }
+  const month = current.id.slice(5);
+  const id = `${String(year).padStart(4, "0")}-${month}`;
+  selectMonth(id > monthIdentifier(today.value) ? monthIdentifier(today.value) : id);
+});
 
 /** percentage change, or null when there is no previous period to compare against */
 function delta(current: number, previous: number): number | null {
@@ -222,21 +231,24 @@ function delta(current: number, previous: number): number | null {
   return Math.round(((current - previous) / previous) * 100);
 }
 
-async function loadWeekly() { weekly.value = await insights.weekly(); }
-async function loadMonthly() { monthly.value = await insights.monthly(); }
-
-async function loadYearly(year?: number) {
-  yearly.value = await insights.yearly(year);
-  selectedYear.value = yearly.value.year;
-}
-
-async function selectYear(year: number) {
-  if (year === selectedYear.value) return;
-  loadError.value = null;
+/** loads what `target` shows; a late answer for a period no longer selected is dropped */
+async function load(target: Period) {
+  const stillSelected = () => JSON.stringify(period.value) === JSON.stringify(target);
+  loading.value = true;
   try {
-    await loadYearly(year);
-  } catch (e) {
-    loadError.value = e;
+    if (target.kind === "month") {
+      const result = await insights.monthly(target.id);
+      if (stillSelected()) monthly.value = result;
+    } else if (yearlyPhase(target.year, today.value) === "open") {
+      const result = await insights.yearly(target.year);
+      if (stillSelected()) {
+        yearly.value = result;
+        knownYears.value = result.availableYears;
+      }
+    }
+    if (stillSelected()) loadError.value = null;
+  } finally {
+    if (stillSelected()) loading.value = false;
   }
 }
 
@@ -269,15 +281,13 @@ async function shareMonth() {
   }
 }
 
-// panels load on first visit only, so switching tabs back and forth doesn't refetch
-watch(activeTab, async (tab) => {
+watch(period, async (target) => {
   loadError.value = null;
   try {
-    if (tab === "weekly" && !weekly.value) await loadWeekly();
-    if (tab === "monthly" && !monthly.value) await loadMonthly();
-    if (tab === "yearly" && !yearly.value) await loadYearly();
+    await load(target);
   } catch (e) {
     loadError.value = e;
+    loading.value = false;
   }
 });
 
@@ -291,8 +301,7 @@ watch(activeTab, async (tab) => {
 //   2. the tab became visible again - you listened elsewhere, or in a background tab
 //   3. a slow poll                  - another device, or a Subsonic client, played something
 //
-// Only the tab you are actually looking at is refetched; reloading all three on every track would be three
-// times the queries for two panels nobody is reading.
+// Only the period you are actually looking at is refetched.
 const POLL_MS = 30_000;
 
 let refreshing = false;
@@ -302,10 +311,8 @@ async function refreshActive() {
   refreshing = true;
 
   try {
-    if (activeTab.value === "weekly") await loadWeekly();
-    else if (activeTab.value === "monthly") await loadMonthly();
-    // keep whichever year is on screen, rather than snapping back to the current one
-    else await loadYearly(selectedYear.value);
+    // the period on screen is kept, rather than snapping back to the current one
+    await load(period.value);
     loadError.value = null;
   } catch {
     // a failed refresh leaves the previous numbers on screen, which is better than blanking them
@@ -320,13 +327,25 @@ function onVisibilityChange() {
 
 let unsubscribe: (() => void) | null = null;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
+let clockTimer: ReturnType<typeof setInterval> | null = null;
 
 onMounted(async () => {
+  now.value = new Date();
+  clockTimer = setInterval(() => { now.value = new Date(); phaseTick.value++; }, 60_000);
+
   try {
     const enabled = await syncHistorySetting();
-    if (enabled) await loadWeekly();
+    if (enabled) {
+      await load(period.value);
+      // the years that have any data, for the picker; one request, and only when the first one did not bring them
+      if (knownYears.value.length === 0) {
+        const past = await insights.yearly(today.value.getFullYear() - 1).catch(() => null);
+        if (past) knownYears.value = past.availableYears;
+      }
+    }
   } catch (e) {
     loadError.value = e;
+    loading.value = false;
   }
 
   unsubscribe = onInsightsUpdated(() => { void refreshActive(); });
@@ -341,6 +360,7 @@ onUnmounted(() => {
   unsubscribe?.();
   document.removeEventListener("visibilitychange", onVisibilityChange);
   if (pollTimer) clearInterval(pollTimer);
+  if (clockTimer) clearInterval(clockTimer);
 });
 </script>
 
@@ -409,6 +429,17 @@ onUnmounted(() => {
   font-size: 0.75em;
   color: var(--tint-fg, #ffffffae);
   margin-top: -12px;
+}
+
+.insights .panel.loading {
+  opacity: 0.4;
+  transition: opacity 0.2s ease-out;
+}
+
+.insights .countdown-value {
+  font-family: "Instrument-Serif";
+  font-size: 1.6em;
+  color: #fff;
 }
 
 .insights .tiles {

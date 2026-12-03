@@ -16,10 +16,14 @@ FROM node:22-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
+# Node runs file reads, DNS lookups, bcrypt and image work on 4 threads by default; with music streaming, downloads and
+# logins at once they queue behind each other. 16 keeps them apart.
+ENV UV_THREADPOOL_SIZE=16
 
 # chromaprint provides fpcalc, needed by server/utils/fingerprint.ts to verify downloads against AcoustID;
+# font-dejavu / font-noto-cjk: the highlight reel video draws names in any script (the bundled Instrument Serif is Latin only);
 # ca-certificates is required for outbound HTTPS (AcoustID/MusicBrainz/TheAudioDB/ListenBrainz) to trust valid certs
-RUN apk add --no-cache chromaprint ca-certificates
+RUN apk add --no-cache chromaprint ca-certificates font-dejavu font-noto-cjk
 
 COPY --from=build /app/.output ./.output
 

@@ -17,7 +17,7 @@ Multi-user: separate libraries and separate permissions per user. Users request 
 - **[Nafyn Unity](#nafyn-unity)**: control playback on one device from another.
 - **[Subsonic API](#subsonic-api)** for third-party players, and a documented REST API for everything else.
 - **[Notifications](#notifications)**: webhooks (Discord, Slack, ntfy, Gotify, generic JSON) and Apple push notifications, Live Activities included, through the [Nafyn iOS app](https://github.com/lumaa-dev/NafynApp).
-- **Listening insights** ("Your Music Year"): opt-in weekly, monthly and yearly summaries, a Replay Mix and a year-end story.
+- **[Listening insights](#listening-insights-and-the-highlight-reel)** ("Your Music Year"): opt-in monthly and yearly summaries picked from a month/year selector (the year opens on December 1st, with a countdown from November 1st), a Replay Mix, a year-end story and a shareable **Highlight Reel** video.
 - **[Personalized recommendations](#personalized-recommendations)**: up to 10 daily mixes, one per way you listen (a genre, a decade, a mood, a time of day), mixing your music with suggestions from the public catalogue, and a **Discover** page ranked by a contextual bandit that learns from what you play. On by default, one switch to turn it off.
 - **[Passkeys](#passkeys)**, revocable sessions, and the tooling to run the instance within the GDPR (see [Privacy & GDPR](#privacy--gdpr)).
 - English and French interface.
@@ -30,6 +30,8 @@ Multi-user: separate libraries and separate permissions per user. Users request 
 - [Permissions](#permissions)
 - [Search](#search)
 - [Playlist imports](#playlist-imports)
+- [Listening insights and the Highlight Reel](#listening-insights-and-the-highlight-reel)
+- [Video toolkit](#video-toolkit)
 - [Personalized recommendations](#personalized-recommendations)
 - [Notifications](#notifications)
 - [Passkeys](#passkeys)
@@ -141,6 +143,9 @@ Configured via environment variables (see `.env.example`):
 | `NAFYN_ACOUSTID_DURATION_TOLERANCE` | Seconds a candidate's length may differ from the measured audio. Default `5`. |
 | `NAFYN_ACOUSTID_MAX_ALIAS_LOOKUPS` | Merged-away MusicBrainz IDs looked up per file. Default `3`. |
 | `MYSQL_HOST` / `MYSQL_PORT` / `MYSQL_USER` / `MYSQL_PASSWORD` / `MYSQL_DATABASE` | MySQL connection. The database is created on first boot if it doesn't exist. |
+| `MYSQL_POOL_SIZE` | Most database connections kept open (default `20`). |
+| `NAFYN_LOOP_WATCH` | Set `false` to stop the server logging `[perf] the event loop was blocked for N ms` when something keeps it from answering for more than half a second. |
+| `UV_THREADPOOL_SIZE` | Node's worker threads for file reads, DNS, bcrypt and image work (Node's default is `4`; the Docker image sets `16` so streaming, downloads and logins don't queue behind each other). Must be set in the environment before Node starts. |
 | `NAFYN_SLSKD_MAX_CONCURRENT_SEARCHES` / `NAFYN_SLSKD_SEARCH_INTERVAL_MS` | Soulseek search pacing: searches in flight (default `3`) and the minimum gap between starts (default `1000` ms). Bursts get throttled by the Soulseek server, and a throttled search looks exactly like "nobody shares this". |
 | `NAFYN_DOWNLOAD_COOLDOWN_SECONDS` | Pause between one download request ending and the next queued one starting (default `7`, `0` = none). Back-to-back requests get throttled by Soulseek, failing a chain of requests whose songs are fine. |
 | `NAFYN_MAX_ACTIVE_REQUESTS_PER_USER` | Requests one account may have waiting or in the pipeline at once. Default `500`; past it, requests answer `429`. |
@@ -201,6 +206,18 @@ Nobody edits their own account through the account-management screen, admin incl
 A client can hand Nafyn a whole playlist from another service (Apple Music, through the [iOS app](https://github.com/lumaa-dev/NafynApp)) with `POST /api/v1/import`: up to 1000 tracks, each with title, artist and optionally ISRC, album and duration. It needs `REQUEST_TRACKS`, returns at once, and one import runs per user at a time.
 
 Nafyn then works through the list in the background, item by item: the track is resolved to a MusicBrainz recording (by ISRC first, then by searching title + artist + length) and requested like any other. Each item ends as `requested`, `owned`, `already-requested`, `not-found`, `unreleased` or `error`; follow it with `GET /api/v1/import/{id}`. If MusicBrainz is unavailable the item is retried and finally reported as `error`, never as `not-found`. Finished imports are deleted after 30 days. (Importing a single audio file you already own is a different feature: the *Import music* page.)
+
+## Listening insights and the Highlight Reel
+
+"Your Music Year" is opt-in (Settings → Privacy & Security). The insights page shows one period at a time, picked from a **month / year selector**: the months of the year being browsed (never one that has not started) and the year itself. The current year stays hidden until **December 1st**; from **November 1st** it shows a countdown to that day in place of the numbers (web, iOS and Android alike, on the viewer's own calendar). Past years are always open. On December 1st the year is frozen into a snapshot, and the Replay Mix and the Highlight Reel are built from it.
+
+The **Highlight Reel** comes in two forms. The in-app story player is available at once. The **video** is an opt-in render (`POST /api/v1/insights/reel/{year}`, optional `?locale=en|fr`, otherwise the `Accept-Language` header) done by the server, one at a time, in the background: a 9:16 (1080 × 1920, 30 fps) MP4 in the style of Apple Music Replay. Each card is a flat colour at the top falling to black, with the headline in large type and the picture below it; between cards, a stack of picture bands rushes through with motion blur. The cards are: your year (minutes, minutes a day, streak), top artist, top album, top song, top artist of each month (when there are at least three months), and a summary. The colour of a card is its picture's dominant colour, darkened until the white text on it holds a 7:1 contrast ratio. Excerpts of your own top tracks play underneath, crossfaded from card to card (a card whose track is no longer in your library is silent). The text is in **English or French** (`server/utils/reel/copy.ts`). `bun run reel:preview` renders the whole reel from made-up data, no database needed (`--video` for the MP4, `--locale fr`, `--cjk`, `--long`, `--minimal`), and prints any element that leaves the safe area.
+
+In a Docker image, text is drawn with Instrument Serif (bundled) plus whatever fonts the image has for the secondary text and for Japanese/Korean/Chinese names: the Dockerfile installs `font-dejavu` and `font-noto-cjk` for that.
+
+## Video toolkit
+
+[`server/utils/video/`](server/utils/video/README.md) is a small, general library for making videos from code, used by the Highlight Reel and meant to be used again (by people and by AI coding agents) for any other video: moving text and pictures with easing and keyframes, motion blur, loading pictures from disk or from a checked online source, cropping / fitting pictures into boxes, text layout that wraps, shrinks and cuts to fit, bound detection with a safe-area guard so nothing is clipped, audio excerpts from files mixed with fades, and an ffmpeg encoder fed frame by frame. It needs no database and no Nitro auto-imports, so it runs under `bun test` and from scripts. See its [README](server/utils/video/README.md).
 
 ## Personalized recommendations
 
@@ -348,7 +365,8 @@ Clients built on it:
 - `slskd` (external, self-hosted) — Soulseek network access
 - `fpcalc` + AcoustID — audio fingerprint verification (fingerprint and duration always regenerated from the file, candidates scored — see [How it works](#how-it-works))
 - `music-metadata` — tag reading/writing
-- `fluent-ffmpeg` / `ffmpeg-static` — audio processing
+- `fluent-ffmpeg` / `ffmpeg-static` — audio processing and the encoder of the video toolkit
+- `@napi-rs/canvas` — the 2D canvas (Skia) the video toolkit draws frames with, fonts included
 - `jsonwebtoken` + `bcrypt` — auth
 - `@parse/node-apn` — Apple push notifications
 - `@simplewebauthn/server` + `/browser` — passkey registration and login
@@ -366,6 +384,7 @@ bun run preview   # preview production build
 bun run test      # tests, no network needed
 bun run check:env # configuration report (exits 1 on errors)
 bun run openapi   # write the OpenAPI spec to openapi/nafyn.openapi.json (--out <file>, --server <url>)
+bun run reel:preview  # render the highlight reel from made-up data (see Listening insights)
 bun run rec:mixes / rec:simulate / rec:evaluate   # recommender demos on synthetic data, see Personalized recommendations
 ```
 

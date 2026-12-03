@@ -59,6 +59,15 @@ export async function indexExists(conn: PoolConnection, table: string, index: st
 // finds its work already done.
 const MIGRATIONS: Migration[] = [
     {
+        // the highlight reel video is rendered later, on the scheduler, in the language it was asked for in
+        id: "2026-12-reel-locale",
+        up: async (conn) => {
+            if (!await tableExists(conn, "user_year_snapshots")) return;
+            if (await columnExists(conn, "user_year_snapshots", "reel_locale")) return;
+            await conn.query(`ALTER TABLE user_year_snapshots ADD COLUMN reel_locale VARCHAR(5) NOT NULL DEFAULT 'en'`);
+        }
+    },
+    {
         // lets the stale sweep tell when a request Live Activity was last pushed to
         id: "2026-11-apn-activity-updated-at",
         up: async (conn) => {

@@ -1,6 +1,13 @@
 <template>
   <div class="year-package">
-    <template v-if="yearly">
+    <!-- a year still being listened to only counts down to December 1st (app/utils/yearlyInsights.ts) -->
+    <div v-if="phase === 'countdown'" class="head">
+      <p class="kicker">{{ $t('insights.yearly.kicker') }}</p>
+      <h1>{{ year }}</h1>
+      <p class="frozen">{{ $t('insights.yearly.countdown', { year }) }}</p>
+      <p class="countdown-value"><ReleaseCountdown :date="yearlyUnlockDay(year)" @released="reloadAfterUnlock" /></p>
+    </div>
+    <template v-else-if="yearly">
       <div class="head">
         <p class="kicker">{{ $t('insights.yearly.kicker') }}</p>
         <h1>{{ yearly.year }}</h1>
@@ -102,6 +109,7 @@ import { downloadShareCard } from '~/composables/useShareCard';
 import type { RankedEntity } from '~/components/insights/TopEntityList.vue';
 import type { EntityType, HighlightReel, YearComparison } from '~/composables/useInsights';
 import { onInsightsUpdated } from '~/composables/usePlayTracking';
+import type { YearlyPhase } from '~/utils/yearlyInsights';
 
 // The year-end package: the frozen snapshot if there is one, the live aggregates if not, plus the two
 // shareable artefacts - the in-app reel and the optional downloadable MP4.
@@ -124,6 +132,7 @@ const fullLists = reactive<Record<EntityType, RankedEntity[]>>({ track: [], albu
 const hasMore = reactive<Record<EntityType, boolean>>({ track: false, album: false, artist: false, playlist: false });
 const pages = reactive<Record<EntityType, number>>({ track: 0, album: 0, artist: 0, playlist: 0 });
 
+const phase = ref<YearlyPhase | null>(null);
 const reelStatus = computed(() => reel.value?.reelStatus ?? "none");
 
 const COMPARE_COLORS = ["#e0a666", "#4499cf", "#93c47d", "#cf44b8", "#cfc444"];
@@ -254,7 +263,20 @@ function onStatsVisibility() {
 let statsUnsubscribe: (() => void) | null = null;
 let statsPollTimer: ReturnType<typeof setInterval> | null = null;
 
+function reloadAfterUnlock() {
+  // the countdown reached December 1st while the page was open: open the year for real
+  window.location.reload();
+}
+
 onMounted(async () => {
+  // what is offered depends on the viewer's own date, so it is decided here and not during SSR
+  phase.value = yearlyPhase(year);
+  if (phase.value === "hidden") {
+    await navigateTo("/insights", { replace: true });
+    return;
+  }
+  if (phase.value === "countdown") return;
+
   try {
     yearly.value = await insights.yearly(year);
 
@@ -311,6 +333,12 @@ onUnmounted(() => {
   font-family: var(--font-discy);
   font-size: 3.5em;
   line-height: 1;
+}
+
+.year-package .countdown-value {
+  font-family: "Instrument-Serif";
+  font-size: 1.6em;
+  color: #fff;
 }
 
 .year-package .frozen {
