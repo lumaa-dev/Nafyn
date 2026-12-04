@@ -4,9 +4,13 @@ import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { GlobalFonts, createCanvas } from "@napi-rs/canvas";
 
-export const SERIF_FAMILY = "Instrument Serif";
-// registered under its own name: with both files under one family the canvas picks one style for both
-export const SERIF_ITALIC_FAMILY = "Instrument Serif Italic";
+// Instrument Serif is registered under names of Nafyn's own. A machine may have a font called "Instrument Serif"
+// installed (a Mac does), and a server asked for a family it does not have lets fontconfig pick a look-alike from the
+// name - either way text could come out in a font that is not the one shipped here. With a name nobody else has, a family
+// that is registered is, without doubt, ours. (Regular and italic are two families: with both files under one family the
+// canvas picks one style for both.)
+export const SERIF_FAMILY = "NafynInstrument";
+export const SERIF_ITALIC_FAMILY = "NafynInstrumentItalic";
 
 const FONT_DIR = join(process.cwd(), "app", "assets", "fonts");
 
@@ -17,13 +21,19 @@ let sans: string | null = null;
 
 const PROBE_TEXT = "Hamburgefonstiv Nafyn 0123";
 
+/** `family` is a font this process registered (or the machine has under that exact name). */
+export function isFamilyRegistered(family: string): boolean {
+    return GlobalFonts.families.some((f) => f.family === family);
+}
+
 /**
- * Whether text set in `family` really comes out in that font: its width differs from the one a family that does not
- * exist falls back to. `GlobalFonts.has()` is not enough - it also says yes for a font the machine merely has installed,
- * and a registration can "succeed" and still draw in the fallback (that is exactly how a reel once came out in DejaVu
- * Sans on a server). Measuring is the only honest test.
+ * Whether text set in `family` really comes out in that font: the family is registered AND its width differs from the
+ * one a family that does not exist falls back to. `GlobalFonts.has()` is not used - it is no proof that text is drawn
+ * in the font (a reel once came out in DejaVu Sans on a server although it said yes), and widths alone are no proof
+ * either: a fallback chosen by name can differ from the default one.
  */
 export function fontRenders(family: string): boolean {
+    if (!isFamilyRegistered(family)) return false;
     const ctx = createCanvas(16, 16).getContext("2d");
     ctx.font = '72px "Nafyn No Such Font"';
     const fallback = ctx.measureText(PROBE_TEXT).width;

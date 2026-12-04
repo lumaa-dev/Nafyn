@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { createCanvas } from "@napi-rs/canvas";
 import { BoundsGuard, contentBounds } from "../../server/utils/video/bounds";
-import { SERIF_FAMILY, SERIF_ITALIC_FAMILY, fontRenders, registerFonts } from "../../server/utils/video/fonts";
+import { SERIF_FAMILY, SERIF_ITALIC_FAMILY, fontRenders, isFamilyRegistered, registerFonts } from "../../server/utils/video/fonts";
 import { layoutRect, layoutText } from "../../server/utils/video/text";
 
 const ctx = createCanvas(1080, 1920).getContext("2d");
@@ -77,7 +77,9 @@ describe("bounds", () => {
 describe("fonts", () => {
     test("a font counts as loaded only when text really comes out in it", () => {
         expect(fontRenders("Nafyn No Such Font")).toBe(false);
+        expect(isFamilyRegistered("Nafyn No Such Font")).toBe(false);
         expect(registerFonts()).toBe(true);
+        expect(isFamilyRegistered(SERIF_FAMILY)).toBe(true);
         expect(fontRenders(SERIF_FAMILY)).toBe(true);
         expect(fontRenders(SERIF_ITALIC_FAMILY)).toBe(true);
     });

@@ -28,7 +28,6 @@ import { mediaCoverFilePath } from "../utils/mediaCover";
 import { resolveArtistImage } from "../utils/artistImage";
 import { SERIF_FAMILY, SERIF_ITALIC_FAMILY, fontRenders, loadImage, registerFontData, registerFontFile, registerFonts, renderComposition, serifFontsReady } from "../utils/video";
 import { buildReelComposition, pickReelLocale, type ReelAudio, type ReelInput, type ReelLocale } from "../utils/reel";
-import { RankedEntity } from "./insightsQuery";
 
 const REEL_DIR = join(process.cwd(), ".data", "reels");
 const TMP_DIR = join(process.cwd(), ".data", "tmp");
@@ -201,24 +200,23 @@ async function collectReelInput(userId: string, year: number, locale: ReelLocale
         }
         return null;
     };
-    // the file of a random track that satisfies `match` and still exists
+    // The file of a random top track that satisfies `match` and still exists, preferring tracks no card has used yet so
+    // the reel is not the same song under every card. Cards are filled one after another (not in a Promise.all): "used" is
+    // shared, and two cards picking at once would both take the same file.
+    const used = new Set<string>();
     const randomAudioFor = async (match: (row: TrackRow) => boolean): Promise<ReelAudio | null> => {
-        var n = 0;
-        var indexes: number[] = [];
-        let audio: ReelAudio | null = null;
-
-        while (audio == null || indexes.length !== topTracks.length) {
-            const i = Math.floor(Math.random() * (topTracks.length - 1));
-            if (!indexes.includes(i)) {
-                const entity: RankedEntity = topTracks[i] ?? topTracks[n]!;
-                const row = byId.get(entity.entityId);
-                indexes.push(i);
-                if (row && match(row) && await fileExists(row.filePath)) return { path: row.filePath, durationSeconds: Number(row.duration) || 0 };
-            }
-            n++;
+        const candidates = topTracks.map((entity) => byId.get(entity.entityId)).filter((row): row is TrackRow => !!row && match(row));
+        // Fisher-Yates: every candidate, once, in random order (nothing is skipped, nothing is tried twice)
+        for (let i = candidates.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [candidates[i], candidates[j]] = [candidates[j]!, candidates[i]!];
         }
-
-        return audio;
+        for (const row of [...candidates.filter((r) => !used.has(r.id)), ...candidates.filter((r) => used.has(r.id))]) {
+            if (!await fileExists(row.filePath)) continue;
+            used.add(row.id);
+            return { path: row.filePath, durationSeconds: Number(row.duration) || 0 };
+        }
+        return null;
     };
     const coverOf = (row: TrackRow | undefined, size: 500 | 1000 = 500) => row ? loadCover(row.coverArt, row.hasCustomCover ? row.id : null, size) : Promise.resolve(null);
 
@@ -230,14 +228,17 @@ async function collectReelInput(userId: string, year: number, locale: ReelLocale
     const artistRow = topArtistEntity ? rows.find((r) => r.artistMbid === topArtistEntity.entityId || r.artistName === topArtistEntity.title) : undefined;
     const albumTrackRow = topAlbumEntity ? rows.find((r) => r.albumId === topAlbumEntity.entityId) : undefined;
 
-    const [artistPicture, albumCover, trackCover, mainAudio, artistAudio, albumAudio, trackAudio] = await Promise.all([
+    // the most constrained cards choose first, the free one (the year and the summary) takes what is left
+    const trackAudio = topTrackRow ? await topAudioFor((r) => r.id === topTrackRow.id) : null;
+    if (trackAudio && topTrackRow) used.add(topTrackRow.id);
+    const artistAudio = topArtistEntity ? await randomAudioFor((r) => r.artistMbid === topArtistEntity.entityId || r.artistName === topArtistEntity.title) : null;
+    const albumAudio = topAlbumEntity ? await randomAudioFor((r) => r.albumId === topAlbumEntity.entityId) : null;
+    const mainAudio = await randomAudioFor(() => true);
+
+    const [artistPicture, albumCover, trackCover] = await Promise.all([
         topArtistEntity ? loadArtistPicture(artistRow?.artistMbid ?? topArtistEntity.entityId, topArtistEntity.title ?? "") : null,
         topAlbumEntity ? loadCover(topAlbumEntity.cover ?? albumTrackRow?.coverArt ?? null, null, 1000) : null,
-        coverOf(topTrackRow, 1000),
-        topAudioFor(() => true),
-        topArtistEntity ? randomAudioFor((r) => r.artistMbid === topArtistEntity.entityId || r.artistName === topArtistEntity.title) : null,
-        topAlbumEntity ? randomAudioFor((r) => r.albumId === topAlbumEntity.entityId) : null,
-        topTrackRow ? topAudioFor((r) => r.id === topTrackRow.id) : null
+        coverOf(topTrackRow, 1000)
     ]);
 
     // the artist has no photo: their best cover stands in
