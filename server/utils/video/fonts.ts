@@ -13,25 +13,41 @@ const FONT_DIR = join(process.cwd(), "app", "assets", "fonts");
 // common sans families, in order of preference; the first one the machine really has is used
 const SANS_CANDIDATES = ["SF Pro Text", "Helvetica Neue", "Helvetica", "Arial", "Liberation Sans", "DejaVu Sans", "Noto Sans"];
 
-let registered = false;
 let sans: string | null = null;
+const loaded = new Set<string>();
 
-/** Registers the bundled fonts with the canvas; harmless to call again. Returns false when a font file is missing. */
+/**
+ * Registers font bytes under a family name. This is how the fonts reach a deployed server: `app/assets/fonts` does not
+ * exist next to a production build (only `.output` does), so the caller reads them from wherever the build put them
+ * (Nitro server assets, see insightsReel.ts) and hands the bytes here.
+ */
+export function registerFontData(family: string, data: Uint8Array): boolean {
+    if (loaded.has(family)) return true;
+    const key = GlobalFonts.register(Buffer.from(data), family);
+    if (!key) return false;
+    loaded.add(family);
+    return true;
+}
+
+/** Whether Instrument Serif, regular and italic, can be drawn. */
+export function serifFontsReady(): boolean {
+    return GlobalFonts.has(SERIF_FAMILY) && GlobalFonts.has(SERIF_ITALIC_FAMILY);
+}
+
+/**
+ * Registers the bundled fonts from `app/assets/fonts` when that folder is there (a checkout: dev, tests, scripts) and
+ * whatever is still missing is left to `registerFontData`. Harmless to call again. Returns whether Instrument Serif is ready.
+ */
 export function registerFonts(extra: { path: string, family: string }[] = []): boolean {
-    let ok = true;
-    if (!registered) {
-        for (const [file, family] of [["InstrumentSerif-Regular.ttf", SERIF_FAMILY], ["InstrumentSerif-Italic.ttf", SERIF_ITALIC_FAMILY]] as const) {
-            const path = join(FONT_DIR, file);
-            if (existsSync(path)) GlobalFonts.registerFromPath(path, family);
-            else ok = false;
-        }
-        registered = true;
+    for (const [file, family] of [["InstrumentSerif-Regular.ttf", SERIF_FAMILY], ["InstrumentSerif-Italic.ttf", SERIF_ITALIC_FAMILY]] as const) {
+        if (loaded.has(family)) continue;
+        const path = join(FONT_DIR, file);
+        if (existsSync(path) && GlobalFonts.registerFromPath(path, family)) loaded.add(family);
     }
     for (const font of extra) {
-        if (existsSync(font.path)) GlobalFonts.registerFromPath(font.path, font.family);
-        else ok = false;
+        if (!loaded.has(font.family) && existsSync(font.path) && GlobalFonts.registerFromPath(font.path, font.family)) loaded.add(font.family);
     }
-    return ok;
+    return serifFontsReady();
 }
 
 /** The sans-serif family for secondary text, or the serif when the machine has no sans font at all. */

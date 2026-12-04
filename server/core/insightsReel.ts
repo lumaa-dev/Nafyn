@@ -26,7 +26,7 @@ import { getCachedCover } from "../utils/coverArtCache";
 import { parseCoverArtUrl, toArchiveCoverUrl } from "../utils/coverUrl";
 import { mediaCoverFilePath } from "../utils/mediaCover";
 import { resolveArtistImage } from "../utils/artistImage";
-import { loadImage, renderComposition } from "../utils/video";
+import { SERIF_FAMILY, SERIF_ITALIC_FAMILY, loadImage, registerFontData, registerFonts, renderComposition, serifFontsReady } from "../utils/video";
 import { buildReelComposition, pickReelLocale, type ReelAudio, type ReelInput, type ReelLocale } from "../utils/reel";
 
 const REEL_DIR = join(process.cwd(), ".data", "reels");
@@ -274,12 +274,29 @@ async function collectReelInput(userId: string, year: number, locale: ReelLocale
     };
 }
 
+/**
+ * Instrument Serif has to be there before a frame is drawn: the canvas would silently draw with whatever sans font the
+ * host has, and a reel in the wrong font is worse than a failed one that says why. A checkout has the files on disk; a
+ * production build carries them as Nitro server assets (nuxt.config.ts).
+ */
+async function ensureFonts(): Promise<void> {
+    if (registerFonts()) return;
+
+    const storage = useStorage("assets:fonts");
+    for (const [file, family] of [["InstrumentSerif-Regular.ttf", SERIF_FAMILY], ["InstrumentSerif-Italic.ttf", SERIF_ITALIC_FAMILY]] as const) {
+        const data = await storage.getItemRaw<Uint8Array | ArrayBuffer>(file);
+        if (data) registerFontData(family, data instanceof ArrayBuffer ? new Uint8Array(data) : data);
+    }
+    if (!serifFontsReady()) throw new Error("the Instrument Serif font could not be loaded (app/assets/fonts is missing from this build)");
+}
+
 export async function renderReel(userId: string, year: number): Promise<string> {
     const outputPath = reelFilePath(userId, year);
     const row = await getLibrariesDb().prepare(`SELECT reel_locale FROM user_year_snapshots WHERE user_id = ? AND bucket_year = ?`).get<{ reel_locale: string | null }>(userId, year);
     const locale = pickReelLocale(row?.reel_locale);
 
     await setReelStatus(userId, year, "rendering", { error: null });
+    await ensureFonts();
     await ensureDir(REEL_DIR);
     await ensureDir(TMP_DIR);
 

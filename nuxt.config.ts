@@ -84,6 +84,9 @@ export default defineNuxtConfig({
   },
 
   nitro: {
+    // the fonts the highlight reel video draws with: a production build contains only .output, not app/assets, so they
+    // have to travel inside it (server/core/insightsReel.ts reads them with useStorage("assets:fonts"))
+    serverAssets: [{ baseName: "fonts", dir: "./app/assets/fonts" }],
     experimental: {
       websocket: true,
       openAPI: true
