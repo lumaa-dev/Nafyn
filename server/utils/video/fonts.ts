@@ -2,7 +2,7 @@
 // text); the secondary "sans-serif" of the interface is whatever sans font the host has, which is looked up once.
 import { join } from "node:path";
 import { existsSync } from "node:fs";
-import { GlobalFonts } from "@napi-rs/canvas";
+import { GlobalFonts, createCanvas } from "@napi-rs/canvas";
 
 export const SERIF_FAMILY = "Instrument Serif";
 // registered under its own name: with both files under one family the canvas picks one style for both
@@ -14,24 +14,44 @@ const FONT_DIR = join(process.cwd(), "app", "assets", "fonts");
 const SANS_CANDIDATES = ["SF Pro Text", "Helvetica Neue", "Helvetica", "Arial", "Liberation Sans", "DejaVu Sans", "Noto Sans"];
 
 let sans: string | null = null;
-const loaded = new Set<string>();
+
+const PROBE_TEXT = "Hamburgefonstiv Nafyn 0123";
+
+/**
+ * Whether text set in `family` really comes out in that font: its width differs from the one a family that does not
+ * exist falls back to. `GlobalFonts.has()` is not enough - it also says yes for a font the machine merely has installed,
+ * and a registration can "succeed" and still draw in the fallback (that is exactly how a reel once came out in DejaVu
+ * Sans on a server). Measuring is the only honest test.
+ */
+export function fontRenders(family: string): boolean {
+    const ctx = createCanvas(16, 16).getContext("2d");
+    ctx.font = '72px "Nafyn No Such Font"';
+    const fallback = ctx.measureText(PROBE_TEXT).width;
+    ctx.font = `72px "${family}"`;
+    return Math.abs(ctx.measureText(PROBE_TEXT).width - fallback) > 0.5;
+}
 
 /**
  * Registers font bytes under a family name. This is how the fonts reach a deployed server: `app/assets/fonts` does not
  * exist next to a production build (only `.output` does), so the caller reads them from wherever the build put them
- * (Nitro server assets, see insightsReel.ts) and hands the bytes here.
+ * (Nitro server assets, see insightsReel.ts) and hands the bytes here. Returns whether the family now renders.
  */
 export function registerFontData(family: string, data: Uint8Array): boolean {
-    if (loaded.has(family)) return true;
-    const key = GlobalFonts.register(Buffer.from(data), family);
-    if (!key) return false;
-    loaded.add(family);
-    return true;
+    if (fontRenders(family)) return true;
+    GlobalFonts.register(Buffer.from(data), family);
+    return fontRenders(family);
+}
+
+/** The same, through a file: a second way into the font engine, for when registering bytes does not take. */
+export function registerFontFile(family: string, path: string): boolean {
+    if (!existsSync(path)) return false;
+    GlobalFonts.registerFromPath(path, family);
+    return fontRenders(family);
 }
 
 /** Whether Instrument Serif, regular and italic, can be drawn. */
 export function serifFontsReady(): boolean {
-    return GlobalFonts.has(SERIF_FAMILY) && GlobalFonts.has(SERIF_ITALIC_FAMILY);
+    return fontRenders(SERIF_FAMILY) && fontRenders(SERIF_ITALIC_FAMILY);
 }
 
 /**
@@ -40,12 +60,10 @@ export function serifFontsReady(): boolean {
  */
 export function registerFonts(extra: { path: string, family: string }[] = []): boolean {
     for (const [file, family] of [["InstrumentSerif-Regular.ttf", SERIF_FAMILY], ["InstrumentSerif-Italic.ttf", SERIF_ITALIC_FAMILY]] as const) {
-        if (loaded.has(family)) continue;
-        const path = join(FONT_DIR, file);
-        if (existsSync(path) && GlobalFonts.registerFromPath(path, family)) loaded.add(family);
+        if (!fontRenders(family)) registerFontFile(family, join(FONT_DIR, file));
     }
     for (const font of extra) {
-        if (!loaded.has(font.family) && existsSync(font.path) && GlobalFonts.registerFromPath(font.path, font.family)) loaded.add(font.family);
+        if (!fontRenders(font.family)) registerFontFile(font.family, font.path);
     }
     return serifFontsReady();
 }

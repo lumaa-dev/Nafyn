@@ -81,7 +81,10 @@
           <p v-if="reelStatus === 'queued' || reelStatus === 'rendering'" class="note">
             {{ $t(`insights.reel.status.${reelStatus}`) }}
           </p>
-          <p v-else-if="reelStatus === 'failed'" class="error">{{ $t('insights.reel.status.failed') }}</p>
+          <p v-else-if="reelStatus === 'failed'" class="error">
+            {{ $t('insights.reel.status.failed') }}
+            <span v-if="reel?.reelError" class="reason">{{ reel.reelError }}</span>
+          </p>
 
           <button
             v-if="reelStatus !== 'queued' && reelStatus !== 'rendering'"
@@ -403,6 +406,7 @@ onUnmounted(() => {
 
 .year-package .note { font-size: 0.75em; color: var(--tint-fg, #ffffffae); }
 .year-package .error { font-size: 0.75em; color: var(--danger-text); }
+.year-package .error .reason { display: block; margin-top: 4px; overflow-wrap: anywhere; }
 .year-package .empty { font-size: 0.8em; color: var(--tint-fg, #ffffffae); }
 .year-package .mix-link { font-size: 0.85em; margin-top: 10px; }
 

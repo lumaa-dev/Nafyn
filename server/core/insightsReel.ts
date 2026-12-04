@@ -15,7 +15,7 @@
 // turn after every frame and keeps ffmpeg to two threads, so playback and requests keep moving meanwhile.
 import { randomUUID } from "node:crypto";
 import { join, resolve, sep } from "node:path";
-import { rm, access, rename, copyFile } from "node:fs/promises";
+import { rm, access, rename, copyFile, writeFile } from "node:fs/promises";
 import { constants } from "node:fs";
 import type { Image } from "@napi-rs/canvas";
 import { getLibrariesDb } from "./db";
@@ -26,7 +26,7 @@ import { getCachedCover } from "../utils/coverArtCache";
 import { parseCoverArtUrl, toArchiveCoverUrl } from "../utils/coverUrl";
 import { mediaCoverFilePath } from "../utils/mediaCover";
 import { resolveArtistImage } from "../utils/artistImage";
-import { SERIF_FAMILY, SERIF_ITALIC_FAMILY, loadImage, registerFontData, registerFonts, renderComposition, serifFontsReady } from "../utils/video";
+import { SERIF_FAMILY, SERIF_ITALIC_FAMILY, fontRenders, loadImage, registerFontData, registerFontFile, registerFonts, renderComposition, serifFontsReady } from "../utils/video";
 import { buildReelComposition, pickReelLocale, type ReelAudio, type ReelInput, type ReelLocale } from "../utils/reel";
 import { RankedEntity } from "./insightsQuery";
 
@@ -303,11 +303,31 @@ async function ensureFonts(): Promise<void> {
     if (registerFonts()) return;
 
     const storage = useStorage("assets:fonts");
+    const problems: string[] = [];
     for (const [file, family] of [["InstrumentSerif-Regular.ttf", SERIF_FAMILY], ["InstrumentSerif-Italic.ttf", SERIF_ITALIC_FAMILY]] as const) {
-        const data = await storage.getItemRaw<Uint8Array | ArrayBuffer>(file);
-        if (data) registerFontData(family, data instanceof ArrayBuffer ? new Uint8Array(data) : data);
+        if (fontRenders(family)) continue;
+
+        const data = await storage.getItemRaw<Uint8Array | ArrayBuffer>(file).catch(() => null);
+        if (!data) {
+            problems.push(`${file} is not in this build's server assets`);
+            continue;
+        }
+        const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+        if (registerFontData(family, bytes)) continue;
+
+        // registering the bytes did not take on this machine: try again through a file
+        const folder = join(TMP_DIR, "fonts");
+        await ensureDir(folder);
+        const path = join(folder, file);
+        await writeFile(path, bytes);
+        if (!registerFontFile(family, path)) problems.push(`${file} was registered (${bytes.byteLength} bytes) but text is still drawn in another font`);
     }
-    if (!serifFontsReady()) throw new Error("the Instrument Serif font could not be loaded (app/assets/fonts is missing from this build)");
+
+    if (!serifFontsReady()) {
+        const message = `the Instrument Serif font could not be loaded: ${problems.join("; ") || "unknown reason"}`;
+        console.error(`[insights] ${message}`);
+        throw new Error(message);
+    }
 }
 
 export async function renderReel(userId: string, year: number): Promise<string> {
