@@ -45,32 +45,32 @@ describe("copy", () => {
 });
 
 describe("the reel", () => {
-    test("a full year has a card each for the year, artist, album, song, months and the summary", () => {
-        expect(planCards(input()).map((c) => c.spec.name)).toEqual(["year", "artist", "album", "track", "months", "summary"]);
+    test("a full year has a card each for the year, artist, album, song, months and the summary", async () => {
+        expect((await planCards(input())).map((c) => c.spec.name)).toEqual(["year", "artist", "album", "track", "months", "summary"]);
     });
 
-    test("what the year lacks is left out, and a year with nothing still has two cards", () => {
-        expect(planCards(input({ months: [{ month: 1, artist: "A" }] })).map((c) => c.spec.name)).not.toContain("months");
-        const bare = planCards(input({ artist: undefined, album: undefined, track: undefined, months: undefined }));
+    test("what the year lacks is left out, and a year with nothing still has two cards", async () => {
+        expect((await planCards(input({ months: [{ month: 1, artist: "A" }] }))).map((c) => c.spec.name)).not.toContain("months");
+        const bare = await planCards(input({ artist: undefined, album: undefined, track: undefined, months: undefined }));
         expect(bare.map((c) => c.spec.name)).toEqual(["year", "summary"]);
     });
 
-    test("every card's colour keeps white text at AAA (7:1), whatever its picture", () => {
+    test("every card's colour keeps white text at AAA (7:1), whatever its picture", async () => {
         for (const color of ["#ffffff", "#000000", "#ffee88", "#222222", "#88ccff", "#ff0000"]) {
-            const cards = planCards(input({ artist: { name: "A", minutes: 1, image: picture(color) } }));
+            const cards = await planCards(input({ artist: { name: "A", minutes: 1, image: picture(color) } }));
             for (const card of cards) expect(accentContrast(card.spec.accent)).toBeGreaterThanOrEqual(7);
         }
     });
 
-    test("the text is in the reel's language", () => {
-        const fr = planCards(input({ locale: "fr" }));
+    test("the text is in the reel's language", async () => {
+        const fr = await planCards(input({ locale: "fr" }));
         expect(fr[0]!.spec.label).toBe("Votre année 2026");
         expect(fr[1]!.spec.label).toBe("Artiste préféré");
-        expect(planCards(input())[1]!.spec.label).toBe("Top artist");
+        expect((await planCards(input()))[1]!.spec.label).toBe("Top artist");
     });
 
-    test("scenes follow each other, are 9:16 and the last one holds", () => {
-        const composition = buildReelComposition(input());
+    test("scenes follow each other, are 9:16 and the last one holds", async () => {
+        const composition = await buildReelComposition(input());
         expect(composition.width / composition.height).toBeCloseTo(9 / 16, 4);
         expect([composition.width, composition.height, composition.fps]).toEqual([REEL_WIDTH, REEL_HEIGHT, 30]);
         expect(compositionDuration(composition)).toBeGreaterThan(30);
@@ -78,9 +78,9 @@ describe("the reel", () => {
         expect(composition.scenes.at(-1)!.motion!(composition.scenes.at(-1)!.duration - 0.1)).toBe(0);
     });
 
-    test("audio is placed on each card and overlaps the next one for a crossfade", () => {
+    test("audio is placed on each card and overlaps the next one for a crossfade", async () => {
         const audio = { path: "/music/a.flac", durationSeconds: 200 };
-        const composition = buildReelComposition(input({ mainAudio: audio, artist: { name: "A", minutes: 1, image: null, audio } }));
+        const composition = await buildReelComposition(input({ randomAudio: async () => audio, artist: { name: "A", minutes: 1, image: null, audio } }));
         const first = composition.scenes[0]!.audio![0]!;
         expect(first.start).toBe(0);
         expect(first.duration).toBeGreaterThan(composition.scenes[0]!.duration);
@@ -94,9 +94,9 @@ describe("the reel", () => {
         ["japanese", { locale: "fr" as const, artist: { name: "宇多田ヒカル", minutes: 5, image: null }, album: { title: "初恋", artist: "宇多田ヒカル", minutes: 5, cover: null }, track: { title: "二十歳の恋〜Hatachi no Koi〜", artist: "宇多田ヒカル", plays: 2, cover: null } }],
         ["nothing", { artist: undefined, album: undefined, track: undefined, months: undefined, pool: [], streakDays: 0, perDayMinutes: 0 }]
     ] as const) {
-        test(`nothing leaves the safe area: ${label}`, () => {
+        test(`nothing leaves the safe area: ${label}`, async () => {
             const guard = new BoundsGuard(REEL_SAFE_AREA);
-            const composition = buildReelComposition(input(over as Partial<ReelInput>), { guard });
+            const composition = await buildReelComposition(input(over as Partial<ReelInput>), { guard });
             let start = 0;
             for (const scene of composition.scenes) {
                 for (const at of [0.3, 1.2, scene.duration * 0.6, scene.duration - 0.5]) {

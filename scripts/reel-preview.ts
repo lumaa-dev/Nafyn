@@ -70,7 +70,7 @@ const input: ReelInput = flag("minimal")
     };
 
 const guard = new BoundsGuard(REEL_SAFE_AREA);
-const composition = buildReelComposition(input, { guard });
+const composition = await buildReelComposition(input, { guard });
 const duration = compositionDuration(composition);
 
 await mkdir(outDir, { recursive: true });

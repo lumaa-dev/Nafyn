@@ -19,6 +19,7 @@ import {
     fillVerticalGradient, layoutText, parseHex, sansFamily, toHex, track, withTransform
 } from "../video";
 import { type ReelLocale, copyFor, formatMinutes, formatNumber, formatPlays, monthShort, richText } from "./copy";
+import type { TrackRow } from "~~/server/core/insightsReel";
 
 export const REEL_WIDTH = 1080;
 export const REEL_HEIGHT = 1920;
@@ -28,10 +29,10 @@ const MARGIN = 60;
 /** where nothing may be cut off: the frame minus the margin */
 export const REEL_SAFE_AREA: Rect = { x: MARGIN, y: MARGIN, width: REEL_WIDTH - 2 * MARGIN, height: REEL_HEIGHT - 2 * MARGIN };
 
-const SCENE_SECONDS = 6.6;
-const FINAL_SCENE_SECONDS = 7.6;
-const ENTER_SECONDS = 0.9;
-const EXIT_SECONDS = 0.8;
+const SCENE_SECONDS = 8.8;
+const FINAL_SCENE_SECONDS = 10.5;
+const ENTER_SECONDS = 1.2;
+const EXIT_SECONDS = 1.0;
 const AUDIO_OVERLAP_SECONDS = 0.5;
 const EXCERPT_START_RATIO = 0.3;
 
@@ -67,8 +68,8 @@ export interface ReelInput {
     months?: { month: number, artist: string }[],
     /** other pictures to fill the bands with */
     pool: Image[],
-    /** plays under the year card and the summary (the top track's, normally) */
-    mainAudio?: ReelAudio | null
+    /** Fetches a random song from a match using a track row */
+    randomAudio?: (match: (row: TrackRow) => boolean) => Promise<ReelAudio | null>
 }
 
 export interface ReelOptions {
@@ -393,7 +394,7 @@ function makeCardScene(spec: CardSpec, before: BandSet, after: BandSet | null, t
 interface Planned { spec: CardSpec, audio: ReelAudio | null, word: string | null }
 
 /** the cards of a reel, in order, from what the year held. Pure: no files, no network. */
-export function planCards(input: ReelInput): Planned[] {
+export async function planCards(input: ReelInput): Promise<Planned[]> {
     const copy = copyFor(input.locale);
     const loc = input.locale;
     const planned: Planned[] = [];
@@ -416,7 +417,7 @@ export function planCards(input: ReelInput): Planned[] {
                 artist: topArtistName || "…"
             })
         },
-        audio: input.mainAudio ?? input.track?.audio ?? null,
+        audio: (await input.randomAudio?.(() => true)) ?? input.track?.audio ?? null,
         word: String(input.year)
     });
     // no artist to credit: the sentence loses its last clause rather than ending on "…"
@@ -509,7 +510,7 @@ export function planCards(input: ReelInput): Planned[] {
             rows,
             bigText: String(input.year)
         },
-        audio: input.mainAudio ?? input.track?.audio ?? null,
+        audio: (await input.randomAudio?.(() => true)) ?? input.track?.audio ?? null,
         word: null
     });
 
@@ -527,9 +528,9 @@ function bandSetFor(index: number, planned: Planned[], pool: Image[], word: stri
 }
 
 /** The whole reel as a composition for the toolkit's renderer. */
-export function buildReelComposition(input: ReelInput, options: ReelOptions = {}): Composition {
+export async function buildReelComposition(input: ReelInput, options: ReelOptions = {}): Promise<Composition> {
     const copy = copyFor(input.locale);
-    const planned = planCards(input);
+    const planned = await planCards(input);
     const headers = { left: copy.brand, right: copy.tag.replace("{yy}", String(input.year % 100).padStart(2, "0")) };
 
     // boundary k joins card k-1 to card k; the one before the first card is the intro, and the word on it is the

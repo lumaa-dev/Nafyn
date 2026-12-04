@@ -119,7 +119,7 @@ export async function renderQueuedReels(): Promise<void> {
     }
 }
 
-interface TrackRow {
+export interface TrackRow {
     id: string, title: string, artistName: string, artistMbid: string | null, albumId: string | null,
     coverArt: string | null, hasCustomCover: number, duration: number, filePath: string
 }
@@ -232,8 +232,7 @@ async function collectReelInput(userId: string, year: number, locale: ReelLocale
     const trackAudio = topTrackRow ? await topAudioFor((r) => r.id === topTrackRow.id) : null;
     if (trackAudio && topTrackRow) used.add(topTrackRow.id);
     const artistAudio = topArtistEntity ? await randomAudioFor((r) => r.artistMbid === topArtistEntity.entityId || r.artistName === topArtistEntity.title) : null;
-    const albumAudio = topAlbumEntity ? await randomAudioFor((r) => r.albumId === topAlbumEntity.entityId) : null;
-    const mainAudio = await randomAudioFor(() => true);
+    const albumAudio = topAlbumEntity ? await topAudioFor((r) => r.albumId === topAlbumEntity.entityId) : null;
 
     const [artistPicture, albumCover, trackCover] = await Promise.all([
         topArtistEntity ? loadArtistPicture(artistRow?.artistMbid ?? topArtistEntity.entityId, topArtistEntity.title ?? "") : null,
@@ -291,7 +290,7 @@ async function collectReelInput(userId: string, year: number, locale: ReelLocale
         } : undefined,
         months: monthRows.map((r) => ({ month: Number(r.month), artist: r.artist })),
         pool,
-        mainAudio
+        randomAudio: randomAudioFor
     };
 }
 
@@ -345,7 +344,7 @@ export async function renderReel(userId: string, year: number): Promise<string> 
     const partial = join(TMP_DIR, `reel-${randomUUID()}.mp4`);
     try {
         const input = await collectReelInput(userId, year, locale);
-        const composition = buildReelComposition(input);
+        const composition = await buildReelComposition(input);
         await renderComposition(composition, { output: partial, threads: RENDER_THREADS });
         await rename(partial, outputPath).catch(async () => {
             // another filesystem (a mounted .data/tmp): copy instead
