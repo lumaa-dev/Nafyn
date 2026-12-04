@@ -28,6 +28,7 @@ import { mediaCoverFilePath } from "../utils/mediaCover";
 import { resolveArtistImage } from "../utils/artistImage";
 import { SERIF_FAMILY, SERIF_ITALIC_FAMILY, loadImage, registerFontData, registerFonts, renderComposition, serifFontsReady } from "../utils/video";
 import { buildReelComposition, pickReelLocale, type ReelAudio, type ReelInput, type ReelLocale } from "../utils/reel";
+import { RankedEntity } from "./insightsQuery";
 
 const REEL_DIR = join(process.cwd(), ".data", "reels");
 const TMP_DIR = join(process.cwd(), ".data", "tmp");
@@ -193,12 +194,31 @@ async function collectReelInput(userId: string, year: number, locale: ReelLocale
     const byId = new Map(rows.map((r) => [r.id, r]));
 
     // the file of the first of the top tracks (in rank order) that satisfies `match` and still exists
-    const audioFor = async (match: (row: TrackRow) => boolean): Promise<ReelAudio | null> => {
+    const topAudioFor = async (match: (row: TrackRow) => boolean): Promise<ReelAudio | null> => {
         for (const entity of topTracks) {
             const row = byId.get(entity.entityId);
             if (row && match(row) && await fileExists(row.filePath)) return { path: row.filePath, durationSeconds: Number(row.duration) || 0 };
         }
         return null;
+    };
+    // the file of a random track that satisfies `match` and still exists
+    const randomAudioFor = async (match: (row: TrackRow) => boolean): Promise<ReelAudio | null> => {
+        var n = 0;
+        var indexes: number[] = [];
+        let audio: ReelAudio | null = null;
+
+        while (audio == null || indexes.length !== topTracks.length) {
+            const i = Math.floor(Math.random() * (topTracks.length - 1));
+            if (!indexes.includes(i)) {
+                const entity: RankedEntity = topTracks[i] ?? topTracks[n]!;
+                const row = byId.get(entity.entityId);
+                indexes.push(i);
+                if (row && match(row) && await fileExists(row.filePath)) return { path: row.filePath, durationSeconds: Number(row.duration) || 0 };
+            }
+            n++;
+        }
+
+        return audio;
     };
     const coverOf = (row: TrackRow | undefined, size: 500 | 1000 = 500) => row ? loadCover(row.coverArt, row.hasCustomCover ? row.id : null, size) : Promise.resolve(null);
 
@@ -214,10 +234,10 @@ async function collectReelInput(userId: string, year: number, locale: ReelLocale
         topArtistEntity ? loadArtistPicture(artistRow?.artistMbid ?? topArtistEntity.entityId, topArtistEntity.title ?? "") : null,
         topAlbumEntity ? loadCover(topAlbumEntity.cover ?? albumTrackRow?.coverArt ?? null, null, 1000) : null,
         coverOf(topTrackRow, 1000),
-        audioFor(() => true),
-        topArtistEntity ? audioFor((r) => r.artistMbid === topArtistEntity.entityId || r.artistName === topArtistEntity.title) : null,
-        topAlbumEntity ? audioFor((r) => r.albumId === topAlbumEntity.entityId) : null,
-        topTrackRow ? audioFor((r) => r.id === topTrackRow.id) : null
+        topAudioFor(() => true),
+        topArtistEntity ? randomAudioFor((r) => r.artistMbid === topArtistEntity.entityId || r.artistName === topArtistEntity.title) : null,
+        topAlbumEntity ? randomAudioFor((r) => r.albumId === topAlbumEntity.entityId) : null,
+        topTrackRow ? topAudioFor((r) => r.id === topTrackRow.id) : null
     ]);
 
     // the artist has no photo: their best cover stands in
