@@ -628,9 +628,11 @@ export async function sendBadgeToUsers(badges: ReadonlyMap<string, number>): Pro
         const count = badges.get(userId) ?? 0;
         return send(userTargets, {
             apns: () => {
-                // badge-only: still an `alert` push type (Apple's type for alert, sound and badge), sent at low priority
-                const notif = baseNotification("alert", null, 5);
-                notif.badge = count;
+                // a silent background push (no alert, sound or badge key: Apple refuses them there): it wakes the app,
+                // which sets its own badge and takes the notifications that were read elsewhere out of the shade
+                const notif = baseNotification("background", null, 5);
+                notif.contentAvailable = true;
+                notif.payload = { nafyn: { event: "badge", unread: count } };
                 return notif;
             },
             fcm: () => fcmBadgeMessage(count)
