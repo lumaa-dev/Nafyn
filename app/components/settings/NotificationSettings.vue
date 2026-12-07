@@ -1,6 +1,15 @@
 <template>
   <div class="notification-settings">
     <section class="subsection">
+      <h2>{{ $t('settings.notifications.inbox.title') }}</h2>
+      <label class="switch-row">
+        <input type="checkbox" :checked="autoRead" @change="setAutoRead(($event.target as HTMLInputElement).checked)">
+        {{ $t('settings.notifications.inbox.autoRead') }}
+      </label>
+      <p class="subsonic-note">{{ $t('settings.notifications.inbox.autoReadNote') }}</p>
+    </section>
+
+    <section class="subsection">
       <h2>{{ $t('settings.notifications.webhooks.title') }}</h2>
       <p class="subsonic-note">{{ $t('settings.notifications.webhooks.intro') }}</p>
       <WebhookManager scope="user" />
@@ -53,6 +62,10 @@ import type { Paginated } from '~~/server/utils/pagination';
 import WebhookManager from '~/components/settings/WebhookManager.vue';
 import ReleaseCountdown from '~/components/ReleaseCountdown.vue';
 import { useAuthToken } from '~/composables/useAuthToken';
+
+// "mark as read when opened" for the notifications page (per browser, useNotifications)
+const { autoRead, setAutoRead, startPolling } = useNotifications();
+onMounted(startPolling);
 
 const { t, locale } = useI18n();
 const { token } = useAuthToken();

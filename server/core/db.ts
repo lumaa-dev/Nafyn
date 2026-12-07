@@ -2,6 +2,7 @@
 import mysql from "mysql2/promise";
 import { createInsightsTables, resolveTableOptions } from "./insightsSchema";
 import { runMigrations } from "./migrations";
+import { createInboxTables } from "./inbox";
 import { createSearchTables } from "./searchStore";
 import { createRecommendationTables } from "./recSchema";
 
@@ -190,7 +191,9 @@ export async function initDatabases(): Promise<void> {
             avatar TEXT,
             permissions INT NOT NULL DEFAULT 0,
             listenBrainz TEXT,
-            discogs TEXT
+            discogs TEXT,
+            createdAt BIGINT NOT NULL DEFAULT 0,
+            INDEX idx_users_createdAt (createdAt)
         );
 
         CREATE TABLE IF NOT EXISTS app_settings (
@@ -537,6 +540,7 @@ export async function initDatabases(): Promise<void> {
     await createInsightsTables();
     await createRecommendationTables();
     await createSearchTables();
+    await createInboxTables();
     await runMigrations();
 }
 

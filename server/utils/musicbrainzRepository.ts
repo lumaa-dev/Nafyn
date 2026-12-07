@@ -5,7 +5,11 @@
 //  - a descriptive User-Agent with contact info
 //  - retry with exponential backoff on 429/5xx/network errors, honouring Retry-After; a 429/503 also pushes
 //    the whole queue back, so the other callers don't walk into the same wall one after the other
-//  - a circuit breaker, so an outage fails fast instead of queueing every caller behind timeouts
+//  - "busy" (429/503) is waited out, not reported: a caller keeps retrying, spaced by a growing pause, for as
+//    long as its lane's budget allows (`maxBusyWaitMs` - someone is waiting - or `maxBulkBusyWaitMs` -
+//    pipeline, imports). Only a MusicBrainz still busy at the end of that budget is an error.
+//  - a circuit breaker, so an outage doesn't send every caller into the same timeouts: while it is open,
+//    callers wait for its cooldown (and the probe after it) inside the same budget instead of failing at once
 //  - request de-duplication (identical in-flight requests share one HTTP call) and a TTL cache
 //
 // `musicbrainz-api` is used for its TypeScript types only. Its own client resolves an error response
@@ -51,8 +55,18 @@ export interface RepositoryOptions {
     /** Same, for the bulk lane (pipeline, imports): nobody is staring at a spinner, so it may wait much longer. */
     maxBulkQueueWaitMs: number,
     timeoutMs: number,
+    /** How many times a request that failed outright (network error, timeout, 5xx) is tried again. */
     maxRetries: number,
     retryBaseMs: number,
+    /** Longest pause between two tries. */
+    maxRetryDelayMs: number,
+    /**
+     * How long an interactive caller waits for a busy MusicBrainz (429/503 answers, an open circuit breaker)
+     * before getting a 503. Kept under the usual 60 s client timeout: nothing is sent while it waits.
+     */
+    maxBusyWaitMs: number,
+    /** Same, for the bulk lane. */
+    maxBulkBusyWaitMs: number,
     breakerThreshold: number,
     breakerCooldownMs: number,
     searchTtlMs: number,
@@ -78,11 +92,14 @@ export const DEFAULT_REPOSITORY_OPTIONS: Omit<RepositoryOptions, "userAgent"> = 
     transport: defaultTransport,
     minIntervalMs: 1100,
     burst: 1,
-    maxQueueWaitMs: 30_000,
+    maxQueueWaitMs: 45_000,
     maxBulkQueueWaitMs: 15 * 60_000,
     timeoutMs: 15_000,
     maxRetries: 3,
     retryBaseMs: 1000,
+    maxRetryDelayMs: 10_000,
+    maxBusyWaitMs: 50_000,
+    maxBulkBusyWaitMs: 15 * 60_000,
     breakerThreshold: 5,
     breakerCooldownMs: 30_000,
     searchTtlMs: 10 * 60_000,
@@ -274,15 +291,33 @@ export class MusicBrainzRepository {
         }
     }
 
-    private assertBreakerClosed(): void {
-        const now = this.options.now();
-        if (this.openUntil === 0) return;
-        if (now < this.openUntil) {
-            throw new MusicBrainzError("MusicBrainz is unavailable (circuit open), try again later", 503, true);
+    /**
+     * Waits until the circuit breaker lets a request through: through the cooldown, then behind the one probe
+     * of the half-open state. Gives up (503) only when that would take past `deadline`. True when this caller
+     * is the probe.
+     */
+    private async waitForBreaker(deadline: number): Promise<boolean> {
+        for (;;) {
+            const now = this.options.now();
+            if (this.openUntil === 0) return false;
+            if (now < this.openUntil) {
+                if (this.openUntil > deadline) {
+                    throw new MusicBrainzError("MusicBrainz is unavailable (circuit open), try again later", 503, true);
+                }
+                await this.options.sleep(this.openUntil - now);
+                continue;
+            }
+            // cooldown over: exactly one probe goes through (half-open), the others wait for its answer
+            if (!this.probing) {
+                this.probing = true;
+                return true;
+            }
+            const poll = Math.max(this.options.minIntervalMs, 250);
+            if (now + poll > deadline) {
+                throw new MusicBrainzError("MusicBrainz is unavailable (circuit probing), try again later", 503, true);
+            }
+            await this.options.sleep(poll);
         }
-        // cooldown over: let exactly one probe through (half-open)
-        if (this.probing) throw new MusicBrainzError("MusicBrainz is unavailable (circuit probing), try again later", 503, true);
-        this.probing = true;
     }
 
     private recordSuccess(): void {
@@ -300,19 +335,32 @@ export class MusicBrainzRepository {
     }
 
     private async fetchWithRetry(url: string, ticket: QueueTicket): Promise<unknown> {
-        this.assertBreakerClosed();
+        const startedAt = this.options.now();
+        // the lane is read on every turn: an interactive caller joining a bulk fetch promotes it
+        const deadline = () => startedAt + (ticket.lane === "bulk" ? this.options.maxBulkBusyWaitMs : this.options.maxBusyWaitMs);
 
         let lastError: MusicBrainzError | null = null;
         let lastRetryAfter: number | undefined;
-        for (let attempt = 0; attempt <= this.options.maxRetries; attempt++) {
+        let failures = 0;
+        for (let attempt = 0; ; attempt++) {
             if (attempt > 0) {
-                const backoff = this.options.retryBaseMs * 2 ** (attempt - 1);
+                const backoff = Math.min(this.options.retryBaseMs * 2 ** (attempt - 1), this.options.maxRetryDelayMs);
                 const wait = Math.max(backoff, (lastRetryAfter ?? 0) * 1000);
+                // a MusicBrainz still busy past the budget is reported; until then, the caller waits
+                if (this.options.now() + wait > deadline()) break;
                 await this.options.sleep(wait);
             }
-            await this.queue.takeTurn(ticket);
+            const probe = await this.waitForBreaker(deadline());
+            try {
+                await this.queue.takeTurn(ticket);
+            } catch (error) {
+                // a probe that never went out must not leave everyone else waiting for its answer
+                if (probe) this.probing = false;
+                throw error;
+            }
 
             lastRetryAfter = undefined;
+            let busy = false;
             try {
                 const response = await this.options.transport(url, { userAgent: this.options.userAgent, timeoutMs: this.options.timeoutMs });
                 lastRetryAfter = response.retryAfter;
@@ -328,7 +376,10 @@ export class MusicBrainzRepository {
                     this.recordSuccess();
                     throw new MusicBrainzError(`MusicBrainz: ${message}`, response.status);
                 }
-                if (response.status === 429 || response.status === 503) this.queue.backOff(response.retryAfter);
+                if (response.status === 429 || response.status === 503) {
+                    this.queue.backOff(response.retryAfter);
+                    busy = true;
+                }
                 lastError = new MusicBrainzError(`MusicBrainz: ${message}`, response.status === 429 ? 429 : 503, true);
             } catch (error) {
                 if (error instanceof MusicBrainzError && !error.retryable) throw error;
@@ -336,6 +387,12 @@ export class MusicBrainzRepository {
                     ? error
                     : new MusicBrainzError(`MusicBrainz request failed: ${(error as Error).message}`, 503, true);
             }
+
+            // "busy" is MusicBrainz answering and asking for patience: it is waited out for the whole budget.
+            // A request that failed outright (network, timeout, another 5xx) is only tried `maxRetries` times more.
+            if (!busy && ++failures > this.options.maxRetries) break;
+            // the half-open probe failed: the breaker opens again, and everyone (this caller too) waits for it
+            if (probe) this.recordFailure();
         }
 
         this.recordFailure();

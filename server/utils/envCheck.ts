@@ -318,6 +318,16 @@ export async function checkEnvironment(config: EnvConfig = configFromEnv(), env:
         add("info", "deployment", "NAFYN_PRIVACY_CONTROLLER / NAFYN_PRIVACY_CONTACT", "are not both set - the /privacy page tells visitors no contact details were published.", "Fill in who runs this instance and how to reach them about personal data.");
     }
 
+    // lrc.red (lyrics) asks every client for an email address to reach whoever runs it (server/utils/lyrics/lrcred.ts)
+    const lrcRedContact = [env.NAFYN_LRCRED_CONTACT, env.NAFYN_PRIVACY_CONTACT]
+        .map((value) => value?.trim().replace(/^mailto:/i, ""))
+        .find((value) => !!value && /^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+$/.test(value));
+    if (env.NAFYN_LRCRED_CONTACT && !/^(mailto:)?[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+$/i.test(env.NAFYN_LRCRED_CONTACT.trim())) {
+        add("warn", "integrations", "NAFYN_LRCRED_CONTACT", "is not an email address - lrc.red asks for one, so it is not used.", "Set it to an address lrc.red can reach you at.");
+    } else if (!lrcRedContact) {
+        add("info", "integrations", "NAFYN_LRCRED_CONTACT", "is not set (and NAFYN_PRIVACY_CONTACT is not an email address) - lyrics from lrc.red are off: lrc.red is free on the condition that clients give an address to reach them.", "Set it to an email address of yours to turn lrc.red lyrics on.");
+    }
+
     return issues;
 }
 

@@ -18,7 +18,8 @@
     "everyoneLibrary": "Everyone's Library",
     "settings": "Settings",
     "insights": "Insights",
-    "discover": "Discover"
+    "discover": "Discover",
+    "notifications": "Notifications"
   },
   "auth": {
     "login": {
@@ -210,7 +211,8 @@
       "privacy": "Privacy & Security",
       "developer": "Developer",
       "notifications": "Notifications",
-      "webhooks": "Webhooks"
+      "webhooks": "Webhooks",
+      "changelog": "Changelog"
     },
     "connections": {
       "listenbrainz": {
@@ -289,7 +291,8 @@
         "MANAGE_MUSIC": "Manage music",
         "MANAGE_NOTIFICATIONS": "Manage notifications",
         "ADMIN": "Admin",
-        "MANAGE_WEBHOOKS": "Manage webhooks"
+        "MANAGE_WEBHOOKS": "Manage webhooks",
+        "CREATE_NOTIFICATIONS": "Create notifications"
       }
     },
     "storage": {
@@ -460,11 +463,26 @@
         "unfollow": "Unfollow",
         "remove": "Remove",
         "empty": "You don't follow any upcoming release. Open an unreleased album or track and press \"Notify me\"."
+      },
+      "inbox": {
+        "title": "Notifications screen",
+        "autoRead": "Mark notifications as read when I open them",
+        "autoReadNote": "Applies to this browser only."
       }
     },
     "webhooks": {
       "title": "Webhooks",
       "intro": "Instance-wide webhooks receive every request event (new, accepted, denied, completed, failed), whoever made the request. Messages include the requester's name and what they requested."
+    },
+    "changelog": {
+      "title": "Changelog",
+      "intro": "What changed in Nafyn, newest first.",
+      "empty": "Nothing has changed yet.",
+      "platforms": {
+        "nafyn": "Nafyn",
+        "ios": "iPhone & iPad",
+        "android": "Android"
+      }
     }
   },
   "playlist": {
@@ -913,6 +931,49 @@
         "text": "Same style as this mix",
         "graph": "From artists close to yours"
       }
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "unreadLabel": "Notifications, {count} unread",
+    "unread": "Unread",
+    "from": "From {name}",
+    "fromDeleted": "From a deleted account",
+    "empty": "No notifications yet",
+    "emptyUnread": "No unread notifications",
+    "markRead": "Mark as read",
+    "markUnread": "Mark as unread",
+    "markReadFailed": "Could not mark as read",
+    "markUnreadFailed": "Could not mark as unread",
+    "filter": {
+      "title": "Show",
+      "all": "All",
+      "unread": "Unread"
+    },
+    "compose": {
+      "open": "New notification",
+      "title": "New notification",
+      "send": "Send",
+      "titleLabel": "Title",
+      "bodyLabel": "Message",
+      "recipients": "Recipients ({count})",
+      "findRecipient": "Find someone",
+      "sent": "Notification sent to {count} account(s)",
+      "failed": "Could not send the notification"
+    },
+    "loc": {
+      "NAFYN_REQUEST_CREATED_TITLE": "New request",
+      "NAFYN_REQUEST_CREATED_BODY": "{0} requested {1} by {2}",
+      "NAFYN_REQUEST_ACCEPTED_TITLE": "Request accepted",
+      "NAFYN_REQUEST_ACCEPTED_BODY": "{1} by {2} was accepted and is being downloaded",
+      "NAFYN_REQUEST_DENIED_TITLE": "Request denied",
+      "NAFYN_REQUEST_DENIED_BODY": "{1} by {2} was denied",
+      "NAFYN_REQUEST_COMPLETED_TITLE": "Download complete",
+      "NAFYN_REQUEST_COMPLETED_BODY": "{1} by {2} is ready to play",
+      "NAFYN_REQUEST_FAILED_TITLE": "Download failed",
+      "NAFYN_REQUEST_FAILED_BODY": "{1} by {2} could not be downloaded",
+      "NAFYN_RELEASE_OUT_TITLE": "Out now",
+      "NAFYN_RELEASE_OUT_BODY": "{0} by {1} is out now"
     }
   }
 }

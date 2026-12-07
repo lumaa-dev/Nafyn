@@ -1,10 +1,10 @@
-import { getUserById, updateUser, getPermissionsById } from "~~/server/core/users";
+import { getUserById, updateUser, getPermissionsById, getOwnerId } from "~~/server/core/users";
 import { canManageUser } from "~~/server/entity/Permission";
 import { saveAvatar } from "~~/server/utils/avatar";
 
 defineRouteMeta({
     openAPI: {
-        description: "Upload/replace another user's avatar. Requires ADMIN (any account except another ADMIN) or MANAGE_ACCOUNTS (only accounts holding neither MANAGE_ACCOUNTS nor ADMIN); see canManageUser. Nobody edits themselves here",
+        description: "Upload/replace another user's avatar. Requires ADMIN (any account except another ADMIN) or MANAGE_ACCOUNTS (only accounts holding neither MANAGE_ACCOUNTS nor ADMIN); see canManageUser and the `manageable` flag of GET /users. Nobody edits themselves here",
         tags: ["users"],
         operationId: "setUserAvatar",
         parameters: [
@@ -80,7 +80,8 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 404, statusMessage: "User not found" });
     }
 
-    if (!canManageUser(actorId, actorPerms, targetId, target.permissions as unknown as number)) {
+    const ownerId = await getOwnerId();
+    if (!canManageUser(actorId, actorPerms, targetId, target.permissions as unknown as number, ownerId)) {
         throw createError({ statusCode: 401, statusMessage: "Unsufficient permissions" });
     }
 

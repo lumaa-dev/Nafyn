@@ -39,6 +39,7 @@ import { fcmEnabled, sendFcm } from "./fcm";
 import {
     fcmActivityMessage,
     fcmAlertMessage,
+    fcmBadgeMessage,
     fcmNowPlayingMessage,
     normalizePushToken,
     type FcmActivityKind,
@@ -47,7 +48,7 @@ import {
     type PushPlatform
 } from "./fcmPayload";
 import { getUnitySettings } from "../core/unitySettings";
-import type { NotificationEvent } from "../entity/Notification";
+import { isNotificationEvent, type NotificationEvent } from "../entity/Notification";
 import type { DownloadProgressEvent } from "./downloadEvents";
 import { toArchiveCoverUrl } from "./coverUrl";
 
@@ -440,17 +441,18 @@ export async function sweepApnTokens(staleDays: number): Promise<void> {
     await db.prepare(`DELETE FROM apn_activity_tokens WHERE kind = 'nowplaying' AND createdAt < ?`).run(Date.now() - 86_400_000);
 }
 
-async function deviceTargets(userIds: string[], kind: ApnDeviceKind, event?: NotificationEvent, excludeSessionIds?: ReadonlySet<string> | string): Promise<(ApnTarget & { sessionId: string })[]> {
+async function deviceTargets(userIds: string[], kind: ApnDeviceKind, event?: NotificationEvent | "custom", excludeSessionIds?: ReadonlySet<string> | string): Promise<(ApnTarget & { sessionId: string, userId: string })[]> {
     const excluded = typeof excludeSessionIds === "string" ? new Set([excludeSessionIds]) : excludeSessionIds;
     if (userIds.length === 0) return [];
     const placeholders = userIds.map(() => "?").join(", ");
     const rows = await getUsersDb().prepare(
-        `SELECT token, environment, platform, sessionId, events FROM apn_devices WHERE kind = ? AND userId IN (${placeholders})`
-    ).all(kind, ...userIds) as (ApnTarget & { sessionId: string, events: string | null })[];
+        `SELECT token, environment, platform, sessionId, userId, events FROM apn_devices WHERE kind = ? AND userId IN (${placeholders})`
+    ).all(kind, ...userIds) as (ApnTarget & { sessionId: string, userId: string, events: string | null })[];
     return rows
         .filter((row) => !excluded?.has(row.sessionId))
         .filter((row) => {
-            if (!event) return true;
+            // a hand-written notification is not one of the events a device can filter out
+            if (!event || !isNotificationEvent(event)) return true;
             const events = parseEvents(row.events);
             return events === null || events.includes(event);
         });
@@ -566,6 +568,7 @@ function alertNotification(alert: ApnAlert): Notification {
     };
     if (alert.threadId) notif.threadId = alert.threadId;
     if (alert.category) notif.aps.category = alert.category;
+    if (typeof alert.badge === "number") notif.badge = alert.badge;
     if (alert.imageUrl) notif.aps["mutable-content"] = 1;
     notif.payload = { nafyn: { ...(alert.data ?? {}), imageUrl: alert.imageUrl ?? undefined } };
     return notif;
@@ -581,14 +584,58 @@ export async function sendNotification(deviceTokens: string | string[], alert: A
     await send(tokens.map((token) => ({ token, environment, platform: "ios" as const })), alertMessage(alert), "alert");
 }
 
+/** what one person's copy of an alert adds: their unread count (the app icon badge) and their inbox row */
+export interface PerUserAlert {
+    badge: number,
+    notificationId?: string
+}
+
 /**
  * Sends an alert to every `alert` device of `userIds` that hasn't filtered `event` out. Devices whose login id
  * is in `excludeSessionIds` are skipped (e.g. the ones already telling the person through a Live Activity).
+ * With `perUser`, each person's devices get their own copy: badge = their unread count, `notificationId` in the
+ * deep-link data (so opening the push marks that inbox row read).
  */
-export async function sendNotificationToUsers(userIds: string[], event: NotificationEvent, alert: ApnAlert, excludeSessionIds?: ReadonlySet<string>): Promise<void> {
+export async function sendNotificationToUsers(userIds: string[], event: NotificationEvent | "custom", alert: ApnAlert, excludeSessionIds?: ReadonlySet<string>, perUser?: ReadonlyMap<string, PerUserAlert>): Promise<void> {
     if (!pushEnabled()) return;
     const targets = await deviceTargets(userIds, "alert", event, excludeSessionIds);
-    await send(targets, alertMessage(alert), `alert ${event}`);
+    if (!perUser) {
+        await send(targets, alertMessage(alert), `alert ${event}`);
+        return;
+    }
+
+    const byUser = new Map<string, ApnTarget[]>();
+    for (const target of targets) byUser.set(target.userId, [...(byUser.get(target.userId) ?? []), target]);
+    await Promise.all([...byUser].map(([userId, userTargets]) => {
+        const extra = perUser.get(userId);
+        const own: ApnAlert = extra
+            ? { ...alert, badge: extra.badge, data: { ...(alert.data ?? {}), ...(extra.notificationId ? { notificationId: extra.notificationId } : {}) } }
+            : alert;
+        return send(userTargets, alertMessage(own), `alert ${event}`);
+    }));
+}
+
+/**
+ * The unread count changed without a new notification (read / unread from another device): sets the app icon
+ * badge on every device of these people, silently (no alert, no sound).
+ */
+export async function sendBadgeToUsers(badges: ReadonlyMap<string, number>): Promise<void> {
+    if (!pushEnabled() || badges.size === 0) return;
+    const targets = await deviceTargets([...badges.keys()], "alert");
+    const byUser = new Map<string, ApnTarget[]>();
+    for (const target of targets) byUser.set(target.userId, [...(byUser.get(target.userId) ?? []), target]);
+    await Promise.all([...byUser].map(([userId, userTargets]) => {
+        const count = badges.get(userId) ?? 0;
+        return send(userTargets, {
+            apns: () => {
+                // badge-only: still an `alert` push type (Apple's type for alert, sound and badge), sent at low priority
+                const notif = baseNotification("alert", null, 5);
+                notif.badge = count;
+                return notif;
+            },
+            fcm: () => fcmBadgeMessage(count)
+        }, "badge");
+    }));
 }
 
 // ---------------------------------------------------------------------------------------------------------

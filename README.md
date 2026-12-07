@@ -155,6 +155,7 @@ Configured via environment variables (see `.env.example`):
 | `NAFYN_PUBLIC_OPENAPI` | Set `true` to publish the auto-generated [OpenAPI](#nafyn-api) spec + Scalar docs UI in production. Off by default — the spec enumerates every endpoint, parameter and auth requirement to anonymous visitors. |
 | `NAFYN_PRIVACY_CONTROLLER` | Name of the person/organisation running the instance — the data controller. Shown on `/privacy`. Optional, but see [Privacy & GDPR](#privacy--gdpr): leaving it empty means the notice tells visitors nobody was named. |
 | `NAFYN_PRIVACY_CONTACT` | How to reach that person about data requests (email, URL, anything actionable). Shown on `/privacy`. |
+| `NAFYN_LRCRED_CONTACT` | An email address of yours, sent in the User-Agent of [lrc.red](https://lrc.red/api) lyrics requests: lrc.red is free on the condition that clients say who they are and how to reach them. Unset, `NAFYN_PRIVACY_CONTACT` is used when it is an email address; with neither, lyrics from lrc.red are off. |
 | `NAFYN_RETENTION_SCHEDULER` | Set `false` to stop this replica running the data-retention sweeps. At least one replica must run them — they are what stops data being kept longer than it is needed. |
 | `NAFYN_IMPORT_WORKER` | Set `false` to stop this replica resuming interrupted [playlist imports](#playlist-imports) at boot. |
 | `NAFYN_PUBLIC_URL` | Public URL of the instance (`https://music.example.com`). Used for "Open in Nafyn" links in webhooks and push notifications; without it they carry no link. |

@@ -25,14 +25,14 @@ defineRouteMeta({
 							type: "object",
 							required: ["provider", "syncType", "lyrics", "songwriters", "offsetMs"],
 							properties: {
-								provider: { type: "string", enum: ["manual", "betterLyrics", "unison", "betterLyricsPortato", "cider", "lrclib", "cache"] },
+								provider: { type: "string", enum: ["manual", "betterLyrics", "unison", "lrcRed", "betterLyricsPortato", "cider", "lrclib", "cache"] },
 								syncType: { type: "string", enum: ["richsync", "synced", "none"], description: "`richsync`: lines carry timed `parts` (syllable/word), `synced`: timed lines, `none`: unsynced text" },
 								offsetMs: { type: "integer", description: "Milliseconds the lyrics are shown later (negative: earlier) than their own timing. Shared by everyone who can play the track, kept with the cached lyrics (20 minutes)." },
 								songwriters: { type: "array", items: { type: "string" }, description: "Who wrote the song, as the lyrics file credits them" },
 								language: { type: "string", description: "BCP 47 language the lyrics file declares" },
 								credit: {
 									type: "object",
-									description: "Present when the lyrics must be credited (Unison's licence): show `text` linked to `url`, and the submitter, if any, linked to its `url`.",
+									description: "Present when the lyrics must be credited (Unison's licence, lrc.red's rules): show `text` linked to `url`, and the submitter, if any, linked to its `url`.",
 									required: ["text", "url"],
 									properties: {
 										text: { type: "string" },

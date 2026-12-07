@@ -162,6 +162,85 @@ const MIGRATIONS: Migration[] = [
                 }
             }
         }
+    },
+    {
+        // when each account was created, which decides the instance's Owner (the oldest account, getOwnerId()).
+        // Existing rows never recorded it, so the column is backfilled from the oldest trace each account left
+        // (sessions, requests, library, playlists, recently played), and the account the first registration made
+        // ADMIN - the bootstrap admin, the real first account - is put first. Without any trace: now.
+        id: "2026-12-users-created-at",
+        up: async (conn) => {
+            if (!await columnExists(conn, "users", "createdAt")) {
+                await conn.query(`ALTER TABLE users ADD COLUMN createdAt BIGINT NOT NULL DEFAULT 0`);
+            }
+            if (!await indexExists(conn, "users", "idx_users_createdAt")) {
+                await conn.query(`ALTER TABLE users ADD INDEX idx_users_createdAt (createdAt)`);
+            }
+
+            const [userRows] = await conn.query(`SELECT id, permissions FROM users WHERE createdAt = 0`);
+            const users = userRows as { id: string, permissions: number }[];
+            if (users.length === 0) return;
+
+            const traces: [table: string, userColumn: string, timeColumn: string][] = [
+                ["sessions", "userId", "createdAt"],
+                ["requests", "requestedBy", "createdAt"],
+                ["library_entries", "userId", "addedAt"],
+                ["playlists", "ownerId", "createdAt"],
+                ["recently_played", "userId", "playedAt"]
+            ];
+            const oldest = new Map<string, number>();
+            for (const [table, userColumn, timeColumn] of traces) {
+                if (!await tableExists(conn, table)) continue;
+                // hard-coded identifiers from the list above, never input
+                const [rows] = await conn.query(`SELECT ${userColumn} AS userId, MIN(${timeColumn}) AS at FROM ${table} WHERE ${userColumn} IS NOT NULL GROUP BY ${userColumn}`);
+                for (const row of rows as { userId: string, at: number | string | null }[]) {
+                    const at = Number(row.at);
+                    if (!Number.isFinite(at) || at <= 0) continue;
+                    oldest.set(row.userId, Math.min(oldest.get(row.userId) ?? Infinity, at));
+                }
+            }
+
+            const now = Date.now();
+            const createdAt = new Map(users.map((u) => [u.id, oldest.get(u.id) ?? now]));
+
+            // ADMIN was bit 512 until 2026-12-permission-create-notifications (the next migration) moved it
+            const [remapped] = await conn.execute(`SELECT 1 FROM schema_migrations WHERE id = ? LIMIT 1`, ["2026-12-permission-create-notifications"]);
+            const adminBit = (remapped as unknown[]).length > 0 ? 1024 : 512;
+            const bootstrap = users
+                .filter((u) => (Number(u.permissions) & adminBit) !== 0)
+                .sort((a, b) => createdAt.get(a.id)! - createdAt.get(b.id)! || a.id.localeCompare(b.id))[0];
+            if (bootstrap) {
+                const first = Math.min(...createdAt.values());
+                if (createdAt.get(bootstrap.id)! > first || [...createdAt.entries()].some(([id, at]) => at === first && id !== bootstrap.id)) {
+                    createdAt.set(bootstrap.id, first - 1);
+                }
+            }
+
+            for (const [id, at] of createdAt) {
+                await conn.execute(`UPDATE users SET createdAt = ? WHERE id = ? AND createdAt = 0`, [at, id]);
+            }
+        }
+    },
+    {
+        // CREATE_NOTIFICATIONS takes bit 512 and ADMIN, which must stay the highest bit, moves to 1024. Not a
+        // swap (1024 was free), but running it twice would turn every CREATE_NOTIFICATIONS holder into an ADMIN,
+        // so the schema_migrations row is written in the same transaction as the UPDATE and checked inside it.
+        id: "2026-12-permission-create-notifications",
+        up: async (conn) => {
+            const id = "2026-12-permission-create-notifications";
+            await conn.beginTransaction();
+            try {
+                const [done] = await conn.execute(`SELECT id FROM schema_migrations WHERE id = ? FOR UPDATE`, [id]);
+                if ((done as unknown[]).length === 0) {
+                    await conn.query(`UPDATE users SET permissions = (permissions & ~512) | 1024 WHERE (permissions & 512) <> 0`);
+                    await conn.execute(`INSERT INTO schema_migrations (id, applied_at) VALUES (?, ?)`, [id, Date.now()]);
+                }
+                await conn.commit();
+            } catch (error) {
+                await conn.rollback().catch(() => {});
+                throw error;
+            }
+        }
     }
 ];
 

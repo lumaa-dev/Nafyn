@@ -7,6 +7,9 @@
 //     and their personal webhooks - and to every global (instance) webhook. Exception: the APNs push for
 //     request.completed goes to the requester alone (request.failed still reaches managers too);
 //   * a release going out goes to its subscriber only, over APNs and their personal webhooks. Never global.
+//   * whoever gets a push also gets the notification in their inbox (core/inbox.ts, the notifications screen) -
+//     written first, so the push carries that row's id and the person's unread count (the app icon badge).
+//     That holds even when no push service is configured: the inbox is Nafyn's own.
 //
 // Every entry point is fire-and-forget: a slow Discord or an APNs outage must never hold up, or fail, the
 // request/download/scheduler code path that triggered it. Errors are logged here and go nowhere else.
@@ -17,11 +20,14 @@ import { getRequestById } from "./requests";
 import { getUserDisplayName, listUserIdsWithPermission } from "./users";
 import type { DueSubscription } from "./releaseSubscriptions";
 import { sendGlobalWebhook, sendWebhookToUsers } from "../utils/webhook";
+import { addToInboxes, unreadCounts, type InboxInput } from "./inbox";
 import {
     announceRequestActivityEnd,
     endReleaseActivity,
     endRequestActivity,
+    sendBadgeToUsers,
     sendNotificationToUsers,
+    type PerUserAlert,
     startReleaseActivity,
     startRequestActivity,
     updateRequestActivity,
@@ -37,6 +43,50 @@ function fireAndForget(label: string, work: () => Promise<unknown>): void {
 function requesterId(request: NafynRequest): string | null {
     if (!request.requestedBy) return null;
     return typeof request.requestedBy === "string" ? request.requestedBy : request.requestedBy.id;
+}
+
+/**
+ * Writes the notification into each recipient's inbox and returns what each one's push adds (badge, row id).
+ * Never throws: a database hiccup here must not cost anyone the push itself.
+ */
+async function recordInInboxes(userIds: string[], input: InboxInput): Promise<Map<string, PerUserAlert> | undefined> {
+    if (userIds.length === 0) return undefined;
+    try {
+        const ids = await addToInboxes(userIds, input);
+        const counts = await unreadCounts([...ids.keys()]);
+        return new Map([...ids].map(([userId, notificationId]) => [userId, { badge: counts.get(userId) ?? 0, notificationId }]));
+    } catch (error) {
+        console.error("[notifications] could not write to the inbox:", error);
+        return undefined;
+    }
+}
+
+/** Read / unread changed (on some device): every device of the person gets the new badge. Fire-and-forget. */
+export function notifyUnreadChanged(userId: string): void {
+    fireAndForget("badge", async () => {
+        await sendBadgeToUsers(await unreadCounts([userId]));
+    });
+}
+
+/**
+ * A hand-written notification (CREATE_NOTIFICATIONS): title and body exactly as written, no image, no link,
+ * pushed to every device of each recipient (a device's event filter does not apply - it is not an event). The
+ * inbox write is awaited (the route reports it), the push is not. Returns how many inboxes it reached.
+ */
+export async function sendCustomNotification(senderId: string, recipientIds: string[], title: string, body: string): Promise<number> {
+    const ids = await addToInboxes(recipientIds, { kind: "custom", title, body, senderId });
+    fireAndForget("custom notification", async () => {
+        const counts = await unreadCounts([...ids.keys()]);
+        const perUser = new Map([...ids].map(([userId, notificationId]) => [userId, { badge: counts.get(userId) ?? 0, notificationId }]));
+        await sendNotificationToUsers([...ids.keys()], "custom", {
+            title,
+            body,
+            threadId: "custom",
+            category: "NAFYN_CUSTOM",
+            data: { event: "custom" }
+        }, undefined, perUser);
+    });
+    return ids.size;
 }
 
 function mediaPath(type: "album" | "track", musicbrainzId: string): string {
@@ -124,8 +174,21 @@ async function dispatchRequestEvent(event: keyof typeof REQUEST_COPY, ctx: Reque
         data: { event, requestId: ctx.requestId, musicbrainzId: ctx.musicbrainzId, type: ctx.type }
     };
 
+    // the inbox follows the push: whoever is (or would be, with push on) alerted keeps it in their notifications.
+    // A new request leads managers to the requests list; anything else to the album/track it is about.
+    const perUser = options.skipPush ? undefined : await recordInInboxes(pushUserIds, {
+        kind: event,
+        title: copy.title,
+        body,
+        titleKey: alert.titleLocKey,
+        bodyKey: alert.locKey,
+        args: alert.locArgs,
+        imageUrl: ctx.coverArt,
+        link: event === "request.created" ? { type: "requests" } : { type: ctx.type, id: ctx.musicbrainzId }
+    });
+
     await Promise.allSettled([
-        options.skipPush ? Promise.resolve() : sendNotificationToUsers(pushUserIds, event, alert, options.excludePushSessionIds),
+        options.skipPush ? Promise.resolve() : sendNotificationToUsers(pushUserIds, event, alert, options.excludePushSessionIds, perUser),
         sendWebhookToUsers(userIds, message),
         sendGlobalWebhook(message)
     ]);
@@ -245,6 +308,17 @@ export function notifyReleaseOut(sub: DueSubscription): void {
             data: { subscriptionId: sub.id, musicbrainzId: sub.musicbrainzId, type: sub.type, title, artist, releaseDate: sub.releaseDate }
         };
 
+        const perUser = await recordInInboxes([sub.userId], {
+            kind: "release.out",
+            title: "Out now",
+            body,
+            titleKey: "NAFYN_RELEASE_OUT_TITLE",
+            bodyKey: "NAFYN_RELEASE_OUT_BODY",
+            args: [title, artist],
+            imageUrl: sub.coverArt,
+            link: { type: sub.type, id: sub.musicbrainzId }
+        });
+
         await Promise.allSettled([
             endReleaseActivity(sub.id, sub.releaseAt),
             sendNotificationToUsers([sub.userId], "release.out", {
@@ -257,7 +331,7 @@ export function notifyReleaseOut(sub: DueSubscription): void {
                 category: "NAFYN_RELEASE",
                 imageUrl: sub.coverArt,
                 data: { event: "release.out", musicbrainzId: sub.musicbrainzId, type: sub.type }
-            }),
+            }, undefined, perUser),
             sendWebhookToUsers([sub.userId], message)
         ]);
     });

@@ -39,9 +39,10 @@ export async function createUser(user: Omit<NafynUser, "id"> & { id?: UUID }, pa
     user.permissions = permcount;
 
     await getUsersDb().prepare(`
-        INSERT INTO users (id, username, passwordHash, displayName, avatar, permissions, listenBrainz, discogs)
-        VALUES (:id, :username, :passwordHash, :displayName, :avatar, :permissions, :listenBrainz, :discogs)
+        INSERT INTO users (id, username, passwordHash, displayName, avatar, permissions, listenBrainz, discogs, createdAt)
+        VALUES (:id, :username, :passwordHash, :displayName, :avatar, :permissions, :listenBrainz, :discogs, :createdAt)
     `).run({
+        createdAt: Date.now(),
         id,
         username: user.username,
         passwordHash,
@@ -121,6 +122,12 @@ export async function listUsers(limit?: number, offset?: number): Promise<NafynU
     return rows.map(rowToUser);
 }
 
+export async function getUsersByIds(ids: readonly string[]): Promise<NafynUser[]> {
+    if (ids.length === 0) return [];
+    const rows = await getUsersDb().prepare(`SELECT * FROM users WHERE id IN (${ids.map(() => "?").join(", ")})`).all(...ids) as UserRow[];
+    return rows.map(rowToUser);
+}
+
 export async function countUsers(): Promise<number> {
     const row = await getUsersDb().prepare(`SELECT COUNT(*) AS count FROM users`).get() as { count: number };
     return Number(row.count);
@@ -144,6 +151,25 @@ export async function listUserIdsWithPermission(permission: Permission): Promise
         `SELECT id FROM users WHERE (permissions & ?) <> 0 OR (permissions & ?) <> 0`
     ).all(permission, Permission.ADMIN) as { id: string }[];
     return rows.map((r) => r.id);
+}
+
+// The instance's Owner: the oldest account (createdAt, then id for the impossible tie). Internal only - never in an
+// API response, never shown by a client: it is the one rank above ADMIN (canManageUser), it cannot be handed over
+// and nobody can take it. When the Owner deletes their own account the next oldest becomes it, which this query
+// gives for free (see ensureOwnerCanAdminister()).
+export async function getOwnerId(): Promise<string | null> {
+    const row = await getUsersDb().prepare(`SELECT id FROM users ORDER BY createdAt ASC, id ASC LIMIT 1`).get() as { id: string } | undefined;
+    return row?.id ?? null;
+}
+
+// The Owner outranks every ADMIN, so an Owner without the ADMIN bit (the account that inherited the rank when
+// the previous Owner deleted theirs) gets it: the one account nobody can edit must be able to run the instance.
+export async function ensureOwnerCanAdminister(): Promise<string | null> {
+    const ownerId = await getOwnerId();
+    if (!ownerId) return null;
+    await getUsersDb().prepare(`UPDATE users SET permissions = permissions | ? WHERE id = ? AND (permissions & ?) = 0`)
+        .run(Permission.ADMIN, ownerId, Permission.ADMIN);
+    return ownerId;
 }
 
 // display name for notifications - never the password hash or anything else on the row

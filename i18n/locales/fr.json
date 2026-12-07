@@ -18,7 +18,8 @@
     "everyoneLibrary": "Bibliothèque de tous",
     "settings": "Paramètres",
     "insights": "Statistiques",
-    "discover": "Découvrir"
+    "discover": "Découvrir",
+    "notifications": "Notifications"
   },
   "auth": {
     "login": {
@@ -210,7 +211,8 @@
       "privacy": "Confidentialité et sécurité",
       "developer": "Développeur",
       "notifications": "Notifications",
-      "webhooks": "Webhooks"
+      "webhooks": "Webhooks",
+      "changelog": "Nouveautés"
     },
     "connections": {
       "listenbrainz": {
@@ -289,7 +291,8 @@
         "MANAGE_MUSIC": "Gérer la musique",
         "MANAGE_NOTIFICATIONS": "Gérer les notifications",
         "ADMIN": "Administrateur",
-        "MANAGE_WEBHOOKS": "Gérer les webhooks"
+        "MANAGE_WEBHOOKS": "Gérer les webhooks",
+        "CREATE_NOTIFICATIONS": "Créer des notifications"
       }
     },
     "storage": {
@@ -460,11 +463,26 @@
         "unfollow": "Ne plus suivre",
         "remove": "Retirer",
         "empty": "Vous ne suivez aucune sortie à venir. Ouvrez un album ou un titre pas encore sorti et appuyez sur « Me notifier »."
+      },
+      "inbox": {
+        "title": "Écran des notifications",
+        "autoRead": "Marquer les notifications comme lues à l’ouverture",
+        "autoReadNote": "S’applique à ce navigateur uniquement."
       }
     },
     "webhooks": {
       "title": "Webhooks",
       "intro": "Les webhooks de l'instance reçoivent tous les événements de demande (nouvelle, acceptée, refusée, terminée, échouée), quel que soit l'auteur de la demande. Les messages incluent le nom de l'auteur et ce qu'il a demandé."
+    },
+    "changelog": {
+      "title": "Nouveautés",
+      "intro": "Ce qui a changé dans Nafyn, du plus récent au plus ancien. Rédigé en anglais.",
+      "empty": "Rien n’a encore changé.",
+      "platforms": {
+        "nafyn": "Nafyn",
+        "ios": "iPhone et iPad",
+        "android": "Android"
+      }
     }
   },
   "playlist": {
@@ -913,6 +931,49 @@
         "text": "Même style que ce mix",
         "graph": "D'artistes proches des vôtres"
       }
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "unreadLabel": "Notifications, {count} non lues",
+    "unread": "Non lue",
+    "from": "De {name}",
+    "fromDeleted": "D’un compte supprimé",
+    "empty": "Aucune notification pour l’instant",
+    "emptyUnread": "Aucune notification non lue",
+    "markRead": "Marquer comme lue",
+    "markUnread": "Marquer comme non lue",
+    "markReadFailed": "Impossible de marquer comme lue",
+    "markUnreadFailed": "Impossible de marquer comme non lue",
+    "filter": {
+      "title": "Afficher",
+      "all": "Toutes",
+      "unread": "Non lues"
+    },
+    "compose": {
+      "open": "Nouvelle notification",
+      "title": "Nouvelle notification",
+      "send": "Envoyer",
+      "titleLabel": "Titre",
+      "bodyLabel": "Message",
+      "recipients": "Destinataires ({count})",
+      "findRecipient": "Trouver quelqu’un",
+      "sent": "Notification envoyée à {count} compte(s)",
+      "failed": "Impossible d’envoyer la notification"
+    },
+    "loc": {
+      "NAFYN_REQUEST_CREATED_TITLE": "Nouvelle demande",
+      "NAFYN_REQUEST_CREATED_BODY": "{0} a demandé {1} de {2}",
+      "NAFYN_REQUEST_ACCEPTED_TITLE": "Demande acceptée",
+      "NAFYN_REQUEST_ACCEPTED_BODY": "{1} de {2} a été acceptée et est en cours de téléchargement",
+      "NAFYN_REQUEST_DENIED_TITLE": "Demande refusée",
+      "NAFYN_REQUEST_DENIED_BODY": "{1} de {2} a été refusée",
+      "NAFYN_REQUEST_COMPLETED_TITLE": "Téléchargement terminé",
+      "NAFYN_REQUEST_COMPLETED_BODY": "{1} de {2} est prêt à être écouté",
+      "NAFYN_REQUEST_FAILED_TITLE": "Échec du téléchargement",
+      "NAFYN_REQUEST_FAILED_BODY": "{1} de {2} n’a pas pu être téléchargé",
+      "NAFYN_RELEASE_OUT_TITLE": "Disponible",
+      "NAFYN_RELEASE_OUT_BODY": "{0} de {1} est disponible"
     }
   }
 }

@@ -394,6 +394,10 @@
         <h1>{{ $t('settings.notifications.title') }}</h1>
         <NotificationSettings />
       </div>
+      <div v-else-if="activeCategory === 'changelog'" class="panel">
+        <h1>{{ $t('settings.changelog.title') }}</h1>
+        <ChangelogSettings />
+      </div>
       <div v-else-if="activeCategory === 'webhooks'" class="panel">
         <h1>{{ $t('settings.webhooks.title') }}</h1>
         <p class="subsonic-note">{{ $t('settings.webhooks.intro') }}</p>
@@ -434,13 +438,14 @@ import { useAuthToken } from '~/composables/useAuthToken';
 import { browserSupportsWebAuthn, startRegistration } from '@simplewebauthn/browser';
 import type { PasskeySummary } from '~~/server/core/passkeys';
 import NotificationSettings from '~/components/settings/NotificationSettings.vue';
+import ChangelogSettings from '~/components/settings/ChangelogSettings.vue';
 import WebhookManager from '~/components/settings/WebhookManager.vue';
 
 const { token: tokenRef, rawCookie: tokenCookie } = useAuthToken();
 const token = tokenRef.value ?? "";
 
 interface Category {
-  id: "profile" | "accounts" | "storage" | "subsonic" | "privacy" | "appearance" | "playback" | "notifications" | "webhooks" | "developer",
+  id: "profile" | "accounts" | "storage" | "subsonic" | "privacy" | "appearance" | "playback" | "notifications" | "webhooks" | "changelog" | "developer",
   label: string
 }
 
@@ -472,6 +477,7 @@ const categories = computed(() => {
   if (canManageMusic.value) cats.push({ id: 'storage', label: $t('settings.categories.storage') });
   if (canManageWebhooks.value) cats.push({ id: 'webhooks', label: $t('settings.categories.webhooks') });
   cats.push({ id: 'subsonic', label: $t('settings.categories.subsonic') });
+  cats.push({ id: 'changelog', label: $t('settings.categories.changelog') });
   // the sample-data toggle only exists in dev builds - import.meta.dev is compiled away entirely in a
   // production build, so this branch (and the panel it guards) doesn't even ship
   if (import.meta.dev) cats.push({ id: 'developer', label: $t('settings.categories.developer') });
@@ -683,15 +689,17 @@ function isRestrictedBit(p: Permission): boolean {
   return p === Permission.MANAGE_ACCOUNTS || p === Permission.ADMIN;
 }
 
-// the same rule the server enforces (server/entity/Permission.ts): ADMIN edits anyone but another ADMIN;
-// MANAGE_ACCOUNTS only accounts holding neither MANAGE_ACCOUNTS nor ADMIN; nobody edits themselves
-// your own row is read-only here (server/entity/Permission.ts refuses it too): your profile is under Profile,
+// the server says which rows the caller may edit (`manageable`, from canManageUser in
+// server/entity/Permission.ts, which knows things a client never sees); nobody edits themselves.
+// Your own row is read-only here (server/entity/Permission.ts refuses it too): your profile is under Profile,
 // and nobody - an ADMIN included - gets to change their own permissions through the accounts list
 function isSelf(u: NafynUser): boolean {
   return u.id === user.value?.id;
 }
 
-function canManage(u: NafynUser): boolean {
+function canManage(u: NafynUser & { manageable?: boolean }): boolean {
+  // an older server sends no flag: fall back to the public rule
+  if (typeof u.manageable === "boolean") return u.manageable;
   return canManageUser(user.value?.id ?? "", perms.value, u.id, typeof u.permissions === "number" ? u.permissions : 0);
 }
 

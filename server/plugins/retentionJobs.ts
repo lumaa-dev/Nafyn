@@ -17,6 +17,7 @@ import { getSetting } from "~~/server/core/appSettings";
 import { pruneNotifiedSubscriptions } from "~~/server/core/releaseSubscriptions";
 import { pruneFinishedImports } from "~~/server/core/imports";
 import { pruneSearchStore } from "~~/server/core/searchStore";
+import { pruneInbox, INBOX_RETENTION_DAYS } from "~~/server/core/inbox";
 import { sweepApnTokens } from "~~/server/utils/apn";
 import { sweepCoverCache } from "~~/server/utils/coverArtCache";
 import { sweepSeekableCache } from "~~/server/utils/seekableAudio";
@@ -91,6 +92,10 @@ async function tick(): Promise<void> {
     // a finished playlist import is only a report of how it went; IMPORT_RETENTION_DAYS (30) is plenty to read it
     const imports = await pruneFinishedImports();
     if (imports > 0) console.info(`[retention] removed ${imports} finished playlist imports`);
+
+    // notifications inbox: six months is far past anything anyone scrolls back to
+    const notifications = await pruneInbox(INBOX_RETENTION_DAYS);
+    if (notifications > 0) console.info(`[retention] removed ${notifications} old notifications`);
 
     // stored searches and indexed catalogue entries nobody has come back to; all of it is re-fetchable
     const searches = await pruneSearchStore();

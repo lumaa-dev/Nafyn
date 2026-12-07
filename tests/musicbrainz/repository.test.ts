@@ -101,10 +101,30 @@ describe("MusicBrainzRepository", () => {
         await expect(invalid.repo.request("/recording/x")).rejects.toMatchObject({ status: 400 });
     });
 
-    test("gives up after maxRetries with a 503 error", async () => {
-        const h = harness([busy()], { minIntervalMs: 0, maxRetries: 2 });
+    test("a busy MusicBrainz is waited out for the lane's whole budget, then reported as a 503", async () => {
+        const h = harness([busy()], { minIntervalMs: 0, maxRetries: 0, retryBaseMs: 1000, maxRetryDelayMs: 4000, maxBusyWaitMs: 20_000 });
         await expect(h.repo.request("/x")).rejects.toMatchObject({ status: 503 });
-        expect(h.urls).toHaveLength(3);
+        // pauses 1 + 2 + 4 + 4 + 4 + 4 = 19 s; the next 4 s pause would pass the 20 s budget
+        expect(h.urls).toHaveLength(7);
+        expect(h.clock).toBeLessThanOrEqual(20_000);
+    });
+
+    test("busy answers do not use up the retries of a request that keeps failing outright", async () => {
+        const failing = harness([new Error("socket hang up")], { minIntervalMs: 0, maxRetries: 2, retryBaseMs: 100 });
+        await expect(failing.repo.request("/x")).rejects.toMatchObject({ status: 503 });
+        expect(failing.urls).toHaveLength(3);
+
+        const h = harness([busy(), busy(), busy(), busy(), busy(), ok({ done: true })], { minIntervalMs: 0, maxRetries: 1, retryBaseMs: 100 });
+        expect(await h.repo.request("/x")).toEqual({ done: true });
+        expect(h.urls).toHaveLength(6);
+    });
+
+    test("the bulk lane waits a busy MusicBrainz out far longer than the interactive one", async () => {
+        const options = { minIntervalMs: 0, maxRetries: 0, retryBaseMs: 1000, maxRetryDelayMs: 10_000, maxBusyWaitMs: 5000, maxBulkBusyWaitMs: 120_000 };
+        const interactive = harness([busy(), busy(), busy(), busy(), busy(), busy(), busy(), busy(), ok()], options);
+        await expect(interactive.repo.request("/x")).rejects.toMatchObject({ status: 503 });
+        const bulk = harness([busy(), busy(), busy(), busy(), busy(), busy(), busy(), busy(), ok({ done: true })], options);
+        expect(await withMusicBrainzContext({ lane: "bulk", key: "k" }, () => bulk.repo.request("/x"))).toEqual({ done: true });
     });
 
     test("responses are cached for the TTL, per URL", async () => {
@@ -137,16 +157,26 @@ describe("MusicBrainzRepository", () => {
         expect(h.urls).toHaveLength(1);
     });
 
-    test("circuit breaker: opens after consecutive failures, fails fast, recovers after the cooldown", async () => {
-        const h = harness([busy()], { minIntervalMs: 0, maxRetries: 0, breakerThreshold: 3, breakerCooldownMs: 30_000 });
+    test("circuit breaker: opens after consecutive failures; callers wait for the cooldown instead of failing", async () => {
+        const down = new Error("connect ECONNREFUSED");
+        const h = harness([down, down, down, ok({ back: true })], { minIntervalMs: 0, maxRetries: 0, breakerThreshold: 3, breakerCooldownMs: 30_000, maxBusyWaitMs: 50_000 });
         for (let i = 0; i < 3; i++) await expect(h.repo.request(`/x${i}`)).rejects.toMatchObject({ status: 503 });
         expect(h.urls).toHaveLength(3);
 
-        await expect(h.repo.request("/y")).rejects.toMatchObject({ status: 503, message: expect.stringContaining("circuit") });
-        expect(h.urls).toHaveLength(3); // fast failure: no HTTP call
+        // open: no HTTP call before the cooldown is over, then the request goes through
+        const before = h.clock;
+        expect(await h.repo.request("/y")).toEqual({ back: true });
+        expect(h.urls).toHaveLength(4);
+        expect(h.clock - before).toBeGreaterThanOrEqual(30_000);
+
+        // a cooldown longer than the caller's budget is still reported at once
+        const short = harness([down], { minIntervalMs: 0, maxRetries: 0, breakerThreshold: 1, breakerCooldownMs: 60_000, maxBusyWaitMs: 10_000 });
+        await expect(short.repo.request("/a")).rejects.toBeDefined();
+        await expect(short.repo.request("/b")).rejects.toMatchObject({ status: 503, message: expect.stringContaining("circuit") });
+        expect(short.urls).toHaveLength(1);
 
         h.advance(31_000);
-        const recovered = harness([busy(), ok()], { minIntervalMs: 0, maxRetries: 0, breakerThreshold: 1, breakerCooldownMs: 1000 });
+        const recovered = harness([down, ok()], { minIntervalMs: 0, maxRetries: 0, breakerThreshold: 1, breakerCooldownMs: 1000 });
         await expect(recovered.repo.request("/a")).rejects.toBeDefined();
         recovered.advance(1500);
         expect(await recovered.repo.request("/b")).toEqual({ ok: true });
@@ -206,7 +236,7 @@ describe("MusicBrainzRepository", () => {
     });
 
     test("a 503 from MusicBrainz holds the whole queue back, not just the caller", async () => {
-        const h = harness([busy(), ok(), ok()], { minIntervalMs: 1000, retryBaseMs: 100, maxRetries: 1 });
+        const h = harness([busy(), ok(), ok()], { minIntervalMs: 1000, retryBaseMs: 100 });
         await Promise.all([h.repo.request("/a"), h.repo.request("/b")]);
         // /a got the 503 at t=0: nobody leaves before t=2000 (two intervals), /b included
         expect(h.clock).toBeGreaterThanOrEqual(3000);

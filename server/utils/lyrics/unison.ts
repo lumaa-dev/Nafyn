@@ -44,6 +44,9 @@ export interface UnisonCredit {
 	submitter: { name: string; url: string } | null;
 }
 
+/** The credit any provider's lyrics may come with (Unison's licence, lrc.red's rules): every client shows it linked. */
+export type LyricsCredit = UnisonCredit;
+
 export interface UnisonResult extends ParsedLyrics {
 	credit: UnisonCredit;
 }

@@ -6,6 +6,8 @@ export enum Provider {
 	/** Better Lyrics' QQ provider (`/qq/getLyrics`, word-timed QRC). */
 	BetterLyricsPortato = "betterLyricsPortato",
 	Unison = "unison",
+	/** lrc.red (https://lrc.red/api): timed TTML by ISRC or title + artist, credited with a link back. */
+	LrcRed = "lrcRed",
 	Cider = "cider",
 	Lrclib = "lrclib",
 	Cache = "cache",

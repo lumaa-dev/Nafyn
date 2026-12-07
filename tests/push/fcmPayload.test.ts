@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
     fcmActivityMessage,
     fcmAlertMessage,
+    fcmBadgeMessage,
     fcmNowPlayingMessage,
     fcmTestMessage,
     isDeadFcmToken,
@@ -107,6 +108,19 @@ describe("FCM messages", () => {
         const t = fcmTestMessage("hello");
         expect(t.data.type).toBe("test");
         expect(JSON.parse(t.data.payload!).body).toBe("hello");
+    });
+
+    test("an alert carries the person's badge and inbox row; the badge alone travels silently", () => {
+        const alert = fcmAlertMessage({ title: "T", body: "B", badge: 3, data: { event: "custom", notificationId: "n-1" } });
+        const payload = JSON.parse(alert.data.payload!);
+        expect(payload.badge).toBe(3);
+        expect(payload.data.notificationId).toBe("n-1");
+        expect(alert.data.event).toBe("custom");
+
+        const badge = fcmBadgeMessage(4.7);
+        expect(badge.data).toEqual({ type: "badge", payload: JSON.stringify({ count: 4 }) });
+        expect(badge.android).toEqual({ priority: "normal", ttl: "3600s", collapse_key: "badge" });
+        expect(JSON.parse(fcmBadgeMessage(-2).data.payload!).count).toBe(0);
     });
 });
 

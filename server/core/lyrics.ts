@@ -11,7 +11,9 @@ import { fetchLrclib } from "../utils/lyrics/lrclib";
 import type { TrackLookup } from "../utils/lyrics/match";
 import { lyricsSyncType, parseLrc, parsePlain, type ParsedLyrics } from "../utils/lyrics/parse";
 import { Provider } from "../utils/lyrics/provider";
-import { fetchUnison, type UnisonCredit } from "../utils/lyrics/unison";
+import { fetchUnison, type LyricsCredit } from "../utils/lyrics/unison";
+import { fetchLrcRed, lrcRedContact, lrcRedUserAgent } from "../utils/lyrics/lrcred";
+import { APP_GITHUB, APP_VERSION } from "../utils/app";
 import { getMediaIsrcs, type MediaRow } from "./library";
 import { getMediaLyrics } from "./mediaLyrics";
 
@@ -22,11 +24,16 @@ export interface TrackLyrics extends LyricsAnswer {
 
 interface LyricsProvider {
 	provider: Provider;
-	fetch: (lookup: TrackLookup, media: MediaRow) => Promise<(ParsedLyrics & { credit?: UnisonCredit }) | null>;
+	fetch: (lookup: TrackLookup, media: MediaRow) => Promise<(ParsedLyrics & { credit?: LyricsCredit }) | null>;
 }
 
 const LYRICS_PROVIDERS: LyricsProvider[] = [
 	{ provider: Provider.Unison, fetch: (lookup) => fetchUnison(lookup) },
+	// off until the operator gives lrc.red an address to reach them by (its first condition, see lrcred.ts)
+	{ provider: Provider.LrcRed, fetch: (lookup) => {
+		const contact = lrcRedContact();
+		return contact ? fetchLrcRed(lookup, { userAgent: lrcRedUserAgent(contact, APP_VERSION, APP_GITHUB) }) : Promise.resolve(null);
+	} },
 	{ provider: Provider.BetterLyricsPortato, fetch: (lookup) => fetchBetterLyricsPortato(lookup) },
 	{ provider: Provider.BetterLyrics, fetch: (lookup) => fetchBetterLyrics(lookup) },
 	{ provider: Provider.Cider, fetch: (lookup, media) => media.amId ? fetchCiderLyrics(media.amId, durationMsOf(lookup)) : Promise.resolve(null) },
@@ -47,7 +54,7 @@ function lookupOf(media: MediaRow, isrcs: string[]): TrackLookup {
 	};
 }
 
-function answerOf(provider: Provider, found: ParsedLyrics & { credit?: UnisonCredit }): LyricsAnswer {
+function answerOf(provider: Provider, found: ParsedLyrics & { credit?: LyricsCredit }): LyricsAnswer {
 	const answer: LyricsAnswer = { provider, syncType: lyricsSyncType(found.lyrics), lyrics: found.lyrics, songwriters: found.songwriters };
 	if (found.language) answer.language = found.language;
 	if (found.credit) answer.credit = found.credit;

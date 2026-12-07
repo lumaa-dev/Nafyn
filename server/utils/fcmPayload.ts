@@ -13,6 +13,7 @@
 //   release-activity  start|end             { attributes?, state, alert?, staleAt?, dismissAt? } refId = subscription id
 //   nowplaying        start|update|end      NowPlaying attributes                         refId = session id
 //   test              -                     { title, body }
+//   badge             -                     { count }                                    the unread count changed
 //
 // Times in `dismissAt`/`staleAt` are UNIX milliseconds; inside `state` they keep the iOS shape (a release's
 // `releaseAt` is UNIX seconds) so both apps read one content-state.
@@ -34,8 +35,10 @@ export interface PushAlert {
     category?: string,
     /** cover art, attached to the notification by the app */
     imageUrl?: string | null,
-    /** deep-link details */
-    data?: Record<string, unknown>
+    /** deep-link details (`notificationId`: the person's inbox row, so opening the push marks it read) */
+    data?: Record<string, unknown>,
+    /** the person's unread notifications, for the app icon badge */
+    badge?: number
 }
 
 export interface FcmAndroidConfig {
@@ -132,6 +135,11 @@ export function fcmNowPlayingMessage(event: "start" | "update" | "end", attribut
         refId: attributes.id,
         payload: JSON.stringify(stripUndefined(attributes))
     }, { priority: "high", ttl: "120s", collapse_key: `nowplaying-${attributes.id}` });
+}
+
+/** Silent: the unread count changed on another device, the app updates its launcher badge. */
+export function fcmBadgeMessage(count: number): FcmMessage {
+    return message({ type: "badge", payload: JSON.stringify({ count: Math.max(0, Math.floor(count)) }) }, { priority: "normal", ttl: "3600s", collapse_key: "badge" });
 }
 
 export function fcmTestMessage(text: string): FcmMessage {

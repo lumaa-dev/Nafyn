@@ -5,7 +5,7 @@
 // Re-authentication is required (password, or any valid api_tokens secret for a client that only has one):
 // account deletion is irreversible and a stolen JWT must not be enough to trigger it.
 import bcrypt from "bcrypt";
-import { getUserById, getPasswordHash, getPermissionsById, countAdmins, countUsers } from "~~/server/core/users";
+import { getUserById, getPasswordHash, getPermissionsById, countAdmins, countUsers, getOwnerId, ensureOwnerCanAdminister } from "~~/server/core/users";
 import { findApiTokenBySecret } from "~~/server/core/apiTokens";
 import { eraseAccount } from "~~/server/core/accountErasure";
 import { Permission } from "~~/server/entity/Permission";
@@ -101,8 +101,11 @@ export default defineEventHandler(async (event) => {
     // administrator can never be administered again. The last admin has to pass ADMIN on first. A sole
     // account (nobody else to hand it to) is always allowed to delete itself - the instance just goes back
     // to its first-registration-bootstraps-admin state.
+    // The Owner (the oldest account, internal) is the one exception: their rank - and ADMIN with it - passes to
+    // the next oldest account when they leave, so the instance always keeps someone who can administer it.
     const permissions = await getPermissionsById(userId) ?? 0;
-    if ((permissions & Permission.ADMIN) && await countAdmins() <= 1 && await countUsers() > 1) {
+    const isOwner = await getOwnerId() === userId;
+    if (!isOwner && (permissions & Permission.ADMIN) && await countAdmins() <= 1 && await countUsers() > 1) {
         throw createError({
             statusCode: 409,
             statusMessage: "You are the only administrator. Grant ADMIN to another account before deleting yours."
@@ -110,6 +113,7 @@ export default defineEventHandler(async (event) => {
     }
 
     const erased = await eraseAccount(userId);
+    if (isOwner && erased.removed) await ensureOwnerCanAdminister();
 
     return { removed: erased.removed, erased };
 });

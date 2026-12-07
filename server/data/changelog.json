@@ -1,0 +1,24 @@
+{
+  "baseCommits": {
+    "nafyn": "8c6a9a89503c6ae0a3ca273da9fcea5145632e57",
+    "ios": "cb5a377a553a32a1a834558b2a5e78cea7a63125",
+    "android": "c63471b51db4472e3e1190a4f2d729f99198ea16"
+  },
+  "entries": [
+    {
+      "start": "2026-12-04",
+      "end": "2026-12-07",
+      "label": "December 4-7",
+      "commits": { "nafyn": 7, "ios": 0, "android": 0 },
+      "changes": [
+        { "platform": "nafyn", "text": "Search results are remembered: a search made before answers at once and is refreshed in the background, and searches keep working while MusicBrainz is down." },
+        { "platform": "nafyn", "text": "Searching no longer waits for an album's tracklist: when the best result is an album, its tracks are listed as soon as they are known." },
+        { "platform": "nafyn", "text": "Requests to MusicBrainz take turns fairly: what you are looking at goes before downloads and imports, and one person's big import no longer slows everyone else down." },
+        { "platform": "nafyn", "text": "Jumping to another moment of a song on iPhone now lands exactly where you asked, instead of a few seconds off." },
+        { "platform": "nafyn", "text": "The artist and album cards of the Highlight Reel now play a random song of that artist or album, not always the same one." },
+        { "platform": "nafyn", "text": "Highlight Reel cards stay on screen longer, with slower transitions between them." },
+        { "platform": "nafyn", "text": "The Highlight Reel is always written in Instrument Serif again, and says so plainly when it could not be made." }
+      ]
+    }
+  ]
+}

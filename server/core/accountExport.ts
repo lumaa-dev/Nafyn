@@ -27,6 +27,7 @@ import { listRequestsByUser } from "./requests";
 import { listSubscriptionExportForUser } from "./releaseSubscriptions";
 import { getListenBrainzAccount } from "./listenbrainzAccounts";
 import { listPinExportForUser } from "./pins";
+import { listInboxForExport } from "./inbox";
 import { listImportExportForUser } from "./imports";
 import { listWebhookExportForUser } from "../utils/webhook";
 import { listDeviceExportForUser } from "../utils/apn";
@@ -117,6 +118,8 @@ export async function buildAccountExport(userId: string): Promise<Record<string,
     ]);
 
     const pins = await listPinExportForUser(userId);
+    // the notifications inbox (every notification received, read or not)
+    const inbox = await listInboxForExport(userId);
 
     // the connected ListenBrainz account: never its token (a credential), only which account and whether it scrobbles
     const listenBrainz = await getListenBrainzAccount(userId);
@@ -184,6 +187,7 @@ export async function buildAccountExport(userId: string): Promise<Record<string,
         },
         requests,
         pins,
+        inbox,
         playlistImports,
         notifications: {
             webhooks,

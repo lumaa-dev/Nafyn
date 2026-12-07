@@ -8,6 +8,10 @@
       <NuxtLink to="/l/playlists" class="b">{{ $t('sidebar.playlists') }}</NuxtLink>
       <NuxtLink to="/insights">{{ $t('sidebar.insights') }}</NuxtLink>
       <NuxtLink to="/requests">{{ $t('sidebar.requests') }}</NuxtLink>
+      <NuxtLink to="/notifications" class="notif-link" :aria-label="unread > 0 ? $t('notifications.unreadLabel', { count: unread }) : undefined">
+        {{ $t('sidebar.notifications') }}
+        <span v-if="unread > 0" class="notif-badge" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
+      </NuxtLink>
       <NuxtLink to="/settings">{{ $t('sidebar.settings') }}</NuxtLink>
     </div>
     <SidebarProgressiveBlur fade-color="#000000" height="100%" />
@@ -16,6 +20,10 @@
 
 <script lang="ts" setup>
 import SidebarProgressiveBlur from './SidebarProgressiveBlur.vue';
+
+// the number of unread notifications, next to the link (refreshed every minute and when the tab comes back)
+const { unread, startPolling } = useNotifications();
+onMounted(startPolling);
 </script>
 
 <style>
@@ -65,6 +73,29 @@ import SidebarProgressiveBlur from './SidebarProgressiveBlur.vue';
 
 .sidebar .actions > .router-link-active {
   text-decoration: underline;
+}
+
+.sidebar .notif-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+/* the count is a white pill with black figures: white like every sidebar button, readable on any page colour */
+.sidebar .notif-badge {
+  min-width: 1.5em;
+  height: 1.5em;
+  padding: 0 0.4em;
+  border-radius: 0.75em;
+  background: #ffffff;
+  color: #000000;
+  font-family: var(--font-discy);
+  font-size: 0.55em;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.2s ease-out;
 }
 
 @media screen and (max-width: 800px) {

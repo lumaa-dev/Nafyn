@@ -1,10 +1,10 @@
-import { getUserById, getPermissionsById } from "~~/server/core/users";
+import { getUserById, getPermissionsById, getOwnerId } from "~~/server/core/users";
 import { canManageUser } from "~~/server/entity/Permission";
 import { eraseAccount } from "~~/server/core/accountErasure";
 
 defineRouteMeta({
     openAPI: {
-        description: "Permanently erase a user account and every piece of data attached to it: sessions, API tokens, passkeys, invites they issued, settings, library entries, their playlists, recently played and all listening data; download requests they made are kept as operational records with the requester removed. Requires ADMIN (any account except another ADMIN) or MANAGE_ACCOUNTS (only accounts holding neither MANAGE_ACCOUNTS nor ADMIN); see canManageUser. Nobody edits themselves here",
+        description: "Permanently erase a user account and every piece of data attached to it: sessions, API tokens, passkeys, invites they issued, settings, library entries, their playlists, recently played and all listening data; download requests they made are kept as operational records with the requester removed. Requires ADMIN (any account except another ADMIN) or MANAGE_ACCOUNTS (only accounts holding neither MANAGE_ACCOUNTS nor ADMIN); see canManageUser and the `manageable` flag of GET /users. Nobody edits themselves here",
         tags: ["users"],
         operationId: "deleteUser",
         parameters: [
@@ -74,7 +74,8 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 404, statusMessage: "User not found" });
     }
 
-    if (!canManageUser(actorId, actorPerms, targetId, target.permissions as unknown as number)) {
+    const ownerId = await getOwnerId();
+    if (!canManageUser(actorId, actorPerms, targetId, target.permissions as unknown as number, ownerId)) {
         throw createError({ statusCode: 401, statusMessage: "Unsufficient permissions" });
     }
 

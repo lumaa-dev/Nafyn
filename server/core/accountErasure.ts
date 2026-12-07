@@ -47,6 +47,7 @@ import { deleteListenBrainzAccount } from "./listenbrainzAccounts";
 import { deleteImportsForUser } from "./imports";
 import { deletePinsForUser } from "./pins";
 import { eraseRecommendationAccount } from "./recSettings";
+import { deleteInboxForUser, forgetInboxSender } from "./inbox";
 
 export interface ErasureReport {
     removed: boolean,
@@ -58,6 +59,7 @@ export interface ErasureReport {
     webhooks: number,
     releaseSubscriptions: number,
     pins: number,
+    notifications: number,
     playlistImports: number,
     playlistsDeleted: number,
     membershipsRemoved: number,
@@ -95,6 +97,9 @@ export async function eraseAccount(userId: string): Promise<ErasureReport> {
     // the ListenBrainz token (a credential for the user's ListenBrainz account) goes with the account
     await deleteListenBrainzAccount(userId);
     const pins = await deletePinsForUser(userId);
+    // the notifications inbox; hand-written ones this account sent stay with whoever received them, unsigned
+    const notifications = await deleteInboxForUser(userId);
+    await forgetInboxSender(userId);
     // playlist imports name the tracks someone had in another service's playlists (a running one stops: its
     // worker finds no item left)
     const playlistImports = await deleteImportsForUser(userId);
@@ -141,6 +146,7 @@ export async function eraseAccount(userId: string): Promise<ErasureReport> {
         webhooks,
         releaseSubscriptions,
         pins,
+        notifications,
         playlistImports,
         playlistsDeleted: owned.length,
         membershipsRemoved,

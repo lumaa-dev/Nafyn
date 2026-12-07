@@ -1,11 +1,11 @@
-import { getUserById, updateUser, getPermissionsById, isUsernameTaken } from "~~/server/core/users";
+import { getUserById, updateUser, getPermissionsById, isUsernameTaken, getOwnerId } from "~~/server/core/users";
 import { canManageUser, Permission } from "~~/server/entity/Permission";
 import { assertValidUsername } from "~~/server/utils/validation";
 import type { NafynUser } from "~~/server/entity/NafynUser";
 
 defineRouteMeta({
     openAPI: {
-        description: "Update another user's account fields, including permissions. Requires ADMIN (any account except another ADMIN) or MANAGE_ACCOUNTS (only accounts holding neither MANAGE_ACCOUNTS nor ADMIN); see canManageUser. Nobody edits themselves here. Only an ADMIN can grant/revoke MANAGE_ACCOUNTS or ADMIN itself",
+        description: "Update another user's account fields, including permissions. Requires ADMIN (any account except another ADMIN) or MANAGE_ACCOUNTS (only accounts holding neither MANAGE_ACCOUNTS nor ADMIN); see canManageUser and the `manageable` flag of GET /users. Nobody edits themselves here. Only an ADMIN can grant/revoke MANAGE_ACCOUNTS or ADMIN itself",
         tags: ["users"],
         operationId: "updateUser",
         parameters: [
@@ -106,7 +106,8 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 404, statusMessage: "User not found" });
     }
 
-    if (!canManageUser(actorId, actorPerms, targetId, target.permissions as unknown as number)) {
+    const ownerId = await getOwnerId();
+    if (!canManageUser(actorId, actorPerms, targetId, target.permissions as unknown as number, ownerId)) {
         throw createError({ statusCode: 401, statusMessage: "Unsufficient permissions" });
     }
 
@@ -149,7 +150,7 @@ export default defineEventHandler(async (event) => {
         }
 
         const escalationBits = Permission.MANAGE_ACCOUNTS | Permission.ADMIN;
-        const isAdmin = !!(actorPerms & Permission.ADMIN);
+        const isAdmin = !!(actorPerms & Permission.ADMIN) || actorId === ownerId;
         if (!isAdmin && (permissions & escalationBits) !== ((target.permissions as unknown as number) & escalationBits)) {
             throw createError({ statusCode: 400, statusMessage: "Only an ADMIN can grant or revoke MANAGE_ACCOUNTS/ADMIN" });
         }
