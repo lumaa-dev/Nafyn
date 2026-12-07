@@ -5,6 +5,7 @@ import { extname } from "node:path";
 import { findPlayableEntry } from "~~/server/core/library";
 import { verifyAuthToken } from "~~/server/utils/jwt";
 import { beginStream } from "~~/server/utils/activity";
+import { getSeekableCopy } from "~~/server/utils/seekableAudio";
 
 const MIME_TYPES: Record<string, string> = {
     ".mp3": "audio/mpeg",
@@ -58,6 +59,13 @@ defineRouteMeta({
                 required: false,
                 description: "Auth token, as a fallback for clients that can't set the Authorization header",
                 schema: { type: "string" }
+            },
+            {
+                name: "seekable",
+                in: "query",
+                required: false,
+                description: "`1` serves MP3, AAC and FLAC repackaged (no re-encode) in a QuickTime / MP4 container, which carries a seek table: players then seek to the exact time. Other formats are served as they are",
+                schema: { type: "string", enum: ["1"] }
             },
             {
                 name: "Range",
@@ -156,7 +164,14 @@ export default defineEventHandler(async (event) => {
     } catch {
         throw createError({ statusCode: 404, statusMessage: "Track file is missing" });
     }
-    const mime = MIME_TYPES[extname(entry.filePath).toLowerCase()] ?? "application/octet-stream";
+    let filePath = entry.filePath;
+    let mime = MIME_TYPES[extname(filePath).toLowerCase()] ?? "application/octet-stream";
+
+    // every request for one song must name the same flavour: the byte ranges of the two don't line up
+    if (query.seekable === "1") {
+        const copy = await getSeekableCopy(filePath);
+        if (copy) ({ path: filePath, size: fileSize, mime } = copy);
+    }
 
     // while the response is open, background jobs hold back (utils/activity.ts); closed by the socket ending, however it ends
     const endStream = beginStream();
@@ -169,7 +184,7 @@ export default defineEventHandler(async (event) => {
     const range = getHeader(event, "Range");
     if (!range) {
         setResponseHeader(event, "Content-Length", fileSize);
-        return sendStream(event, createReadStream(entry.filePath));
+        return sendStream(event, createReadStream(filePath));
     }
 
     const match = /bytes=(\d*)-(\d*)/.exec(range);
@@ -193,5 +208,5 @@ export default defineEventHandler(async (event) => {
     setResponseHeader(event, "Content-Range", `bytes ${start}-${end}/${fileSize}`);
     setResponseHeader(event, "Content-Length", end - start + 1);
 
-    return sendStream(event, createReadStream(entry.filePath, { start, end }));
+    return sendStream(event, createReadStream(filePath, { start, end }));
 });
