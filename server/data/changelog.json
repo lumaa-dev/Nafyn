@@ -9,15 +9,100 @@
       "start": "2026-12-04",
       "end": "2026-12-07",
       "label": "December 4-7",
-      "commits": { "nafyn": 7, "ios": 0, "android": 0 },
+      "commits": {
+        "nafyn": 8,
+        "ios": 1,
+        "android": 1
+      },
       "changes": [
-        { "platform": "nafyn", "text": "Search results are remembered: a search made before answers at once and is refreshed in the background, and searches keep working while MusicBrainz is down." },
-        { "platform": "nafyn", "text": "Searching no longer waits for an album's tracklist: when the best result is an album, its tracks are listed as soon as they are known." },
-        { "platform": "nafyn", "text": "Requests to MusicBrainz take turns fairly: what you are looking at goes before downloads and imports, and one person's big import no longer slows everyone else down." },
-        { "platform": "nafyn", "text": "Jumping to another moment of a song on iPhone now lands exactly where you asked, instead of a few seconds off." },
-        { "platform": "nafyn", "text": "The artist and album cards of the Highlight Reel now play a random song of that artist or album, not always the same one." },
-        { "platform": "nafyn", "text": "Highlight Reel cards stay on screen longer, with slower transitions between them." },
-        { "platform": "nafyn", "text": "The Highlight Reel is always written in Instrument Serif again, and says so plainly when it could not be made." }
+        {
+          "platform": "nafyn",
+          "text": "Search results are remembered: a search made before answers at once and is refreshed in the background, and searches keep working while MusicBrainz is down."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Searching no longer waits for an album's tracklist: when the best result is an album, its tracks are listed as soon as they are known."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Requests to MusicBrainz take turns fairly: what you are looking at goes before downloads and imports, and one person's big import no longer slows everyone else down."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Jumping to another moment of a song on iPhone now lands exactly where you asked, instead of a few seconds off."
+        },
+        {
+          "platform": "nafyn",
+          "text": "The artist and album cards of the Highlight Reel now play a random song of that artist or album, not always the same one."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Highlight Reel cards stay on screen longer, with slower transitions between them."
+        },
+        {
+          "platform": "nafyn",
+          "text": "The Highlight Reel is always written in Instrument Serif again, and says so plainly when it could not be made."
+        },
+        {
+          "platform": "nafyn",
+          "text": "A new Notifications screen lists every notification you received, newest first, with read and unread states. Filter by unread, mark several at once with Select, and open the album, track or requests list a notification is about."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Notifications are read automatically when you open the screen. You can turn this off in Settings, under Notifications."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Accounts with the new \"Create notifications\" permission can write a notification to one or more people."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Lyrics now also come from lrc.red, credited with a link at the end of the lyrics."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Requests wait for MusicBrainz to be less busy instead of failing right away."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Settings now has a Changelog section."
+        },
+        {
+          "platform": "ios",
+          "text": "A bell in the Library toolbar opens your notifications, with the number of unread ones on it and on the app icon. Swipe a notification to read or unread it."
+        },
+        {
+          "platform": "ios",
+          "text": "Opening a menu while lyrics are showing no longer misses taps: only the playback slider updates ten times a second now."
+        },
+        {
+          "platform": "ios",
+          "text": "Lyrics no longer scroll far past the current line after an instrumental break."
+        },
+        {
+          "platform": "ios",
+          "text": "The highlight on sung words is now the same softness for short and long words, and held words glow longer and more often."
+        },
+        {
+          "platform": "ios",
+          "text": "Covers of tracks from the same album now all appear, instead of only the first one."
+        },
+        {
+          "platform": "android",
+          "text": "A bell in the Library toolbar opens your notifications, with the number of unread ones on it. Swipe a notification to read or unread it."
+        },
+        {
+          "platform": "android",
+          "text": "Opening a menu while lyrics are showing no longer misses taps, and lyrics no longer scroll far past the current line after an instrumental break."
+        },
+        {
+          "platform": "android",
+          "text": "The highlight on sung words is now the same softness for every word, and held words glow."
+        },
+        {
+          "platform": "android",
+          "text": "Covers of tracks from the same album now all appear, instead of only the first one."
+        }
       ]
     }
   ]
