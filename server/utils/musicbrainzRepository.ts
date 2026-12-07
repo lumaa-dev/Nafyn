@@ -1,9 +1,7 @@
 // The only place in Nafyn that talks to the MusicBrainz web service.
 //
-//  - one process-wide rate limiter (MusicBrainz asks anonymous clients for ~1 request/second), with two lanes:
-//    `interactive` (pages, search - someone is waiting) always goes before `bulk` (download pipeline, playlist
-//    imports), and inside a lane callers take turns per `key` (the user), so one account's 200-track import
-//    can't starve another account's album page. See `withMusicBrainzContext`.
+//  - one process-wide queue (`mbQueue.ts`: at most one request per second, an interactive lane ahead of a
+//    bulk one, turns per user). See `withMusicBrainzContext`.
 //  - a descriptive User-Agent with contact info
 //  - retry with exponential backoff on 429/5xx/network errors, honouring Retry-After; a 429/503 also pushes
 //    the whole queue back, so the other callers don't walk into the same wall one after the other
@@ -19,6 +17,7 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { MusicBrainzApi } from "musicbrainz-api";
+import { MusicBrainzQueue, type Lane, type QueueTicket } from "./mbQueue";
 
 export type QueryParams = Record<string, string | number | undefined>;
 
@@ -45,11 +44,7 @@ export interface RepositoryOptions {
     transport: Transport,
     /** Minimum spacing between two requests, across every caller. */
     minIntervalMs: number,
-    /**
-     * How many requests may leave back to back after a quiet spell (the average stays 1 per `minIntervalMs`,
-     * which is what MusicBrainz asks for - it tolerates short bursts, and the old client allowed 15 per 18 s).
-     * A search needs 5-8 requests, most of them independent: spaced out strictly it takes 8 s, in a burst ~2 s.
-     */
+    /** Bucket size of the queue; 1 = strictly one request per `minIntervalMs`, what MusicBrainz asks for. */
     burst: number,
     /** An interactive request that would have to wait longer than this for its turn is refused. */
     maxQueueWaitMs: number,
@@ -82,7 +77,7 @@ export const DEFAULT_REPOSITORY_OPTIONS: Omit<RepositoryOptions, "userAgent"> = 
     baseUrl: "https://musicbrainz.org/ws/2",
     transport: defaultTransport,
     minIntervalMs: 1100,
-    burst: 5,
+    burst: 1,
     maxQueueWaitMs: 30_000,
     maxBulkQueueWaitMs: 15 * 60_000,
     timeoutMs: 15_000,
@@ -109,6 +104,8 @@ const LUCENE_SPECIAL = /[+\-!(){}[\]^"~*?:\\/&|]/g;
 
 /** Escapes every Lucene operator, for a bare (unquoted) term. */
 export function escapeLucene(term: string): string {
+    // in capitals these are boolean operators ("NOT Gonna Get Us" would exclude "gonna"), in lower case they are words
+    if (term === "AND" || term === "OR" || term === "NOT") return term.toLowerCase();
     return term.replace(LUCENE_SPECIAL, "\\$&");
 }
 
@@ -123,16 +120,6 @@ export function luceneTerms(text: string): string {
 }
 
 /**
- * Bare terms, all required, the longer ones fuzzy (`hatashi~` also finds "hatachi"): for a query that may carry
- * a typo. Short words stay exact, a fuzzy "no" would match half the index.
- */
-export function luceneFuzzyTerms(text: string, minFuzzyLength = 5): string {
-    return text.split(/\s+/).filter(Boolean)
-        .map((term) => (Array.from(term).length >= minFuzzyLength && /^[\p{Script=Latin}\p{N}']+$/u.test(term) ? `${escapeLucene(term)}~` : escapeLucene(term)))
-        .join(" AND ");
-}
-
-/**
  * Bare terms, any of them (`a b` -> `a OR b`), the longer ones fuzzy: recall for text that mixes an artist and
  * a title, where the ranking (more terms matched, higher) does the sorting.
  */
@@ -142,7 +129,20 @@ export function luceneAnyTerms(text: string, minFuzzyLength = 5): string {
         .join(" OR ");
 }
 
-export type Lane = "interactive" | "bulk";
+/**
+ * One field, strongest match first: the exact phrase (^10), every word (^5), and - unless `fuzzy` is off - every
+ * word within one edit, so a typo or a punctuation difference still returns candidates instead of nothing.
+ */
+export function luceneBoosted(field: string, text: string, { boost = 1, fuzzy = true }: { boost?: number, fuzzy?: boolean } = {}): string {
+    const words = text.split(/\s+/).filter(Boolean);
+    const clauses = [
+        `${field}:${luceneQuote(words.join(" "))}^${10 * boost}`,
+        `${field}:(${words.map(escapeLucene).join(" AND ")})^${5 * boost}`
+    ];
+    const near = words.map((word) => (Array.from(word).length >= 4 && /^[\p{Script=Latin}\p{N}']+$/u.test(word) ? `${escapeLucene(word)}~1` : escapeLucene(word)));
+    if (fuzzy && near.some((word) => word.endsWith("~1"))) clauses.push(`${field}:(${near.join(" AND ")})`);
+    return `(${clauses.join(" OR ")})`;
+}
 
 export interface MusicBrainzContext {
     lane: Lane,
@@ -165,31 +165,13 @@ export function currentMusicBrainzContext(): MusicBrainzContext {
     return contextStore.getStore() ?? DEFAULT_CONTEXT;
 }
 
-// one fetch's place in the queue; shared by every caller of a de-duplicated URL, so an interactive caller joining
-// a bulk fetch that is still waiting can move it to the front lane
-interface Ticket {
-    lane: Lane,
-    key: string
-}
-
-interface Waiter {
-    ticket: Ticket,
-    deadline: number,
-    resolve: () => void,
-    reject: (error: Error) => void
-}
-
 export class MusicBrainzRepository {
     private readonly options: RepositoryOptions;
     private readonly cache = new Map<string, CacheEntry>();
-    private readonly inFlight = new Map<string, { promise: Promise<unknown>, ticket: Ticket }>();
+    private readonly inFlight = new Map<string, { promise: Promise<unknown>, ticket: QueueTicket }>();
 
-    // rate limiter (a GCRA: `nextSlot` is the theoretical arrival time of the next request, and a request may
-    // leave up to `burstTolerance` ahead of it): the next instant a request may leave, and who is waiting for it - per lane, per key, in
-    // arrival order (a Map keeps insertion order, which is what makes the round-robin)
-    private nextSlot = 0;
-    private readonly queues: Record<Lane, Map<string, Waiter[]>> = { interactive: new Map(), bulk: new Map() };
-    private pumping = false;
+    // shared by every caller of this repository
+    private readonly queue: MusicBrainzQueue;
 
     // circuit breaker
     private consecutiveFailures = 0;
@@ -198,6 +180,10 @@ export class MusicBrainzRepository {
 
     constructor(options: Partial<RepositoryOptions> & Pick<RepositoryOptions, "userAgent">) {
         this.options = { ...DEFAULT_REPOSITORY_OPTIONS, ...options };
+        this.queue = new MusicBrainzQueue({
+            ...this.options,
+            refused: () => new MusicBrainzError("MusicBrainz request queue is full, try again later", 503, true)
+        });
     }
 
     // ------------------------------------------------------------ public API (musicbrainz-api compatible)
@@ -256,9 +242,9 @@ export class MusicBrainzRepository {
         const context = currentMusicBrainzContext();
         let entry = this.inFlight.get(url);
         if (entry) {
-            if (context.lane === "interactive" && entry.ticket.lane === "bulk") this.promote(entry.ticket);
+            if (context.lane === "interactive" && entry.ticket.lane === "bulk") this.queue.promote(entry.ticket);
         } else {
-            const ticket: Ticket = { lane: context.lane, key: context.key };
+            const ticket: QueueTicket = { lane: context.lane, key: context.key };
             const promise = this.fetchWithRetry(url, ticket)
                 .then((value) => {
                     this.remember(url, { expires: this.options.now() + ttlMs, value });
@@ -288,107 +274,6 @@ export class MusicBrainzRepository {
         }
     }
 
-    private queued(lane: Lane): number {
-        let count = 0;
-        for (const waiters of this.queues[lane].values()) count += waiters.length;
-        return count;
-    }
-
-    /**
-     * Waits for this request's turn at the global limiter. Interactive requests go before bulk ones, and inside a
-     * lane keys take turns. A request whose turn is predictably further away than its lane allows is refused
-     * up front; a bulk one overtaken by interactive traffic until its deadline passes is refused then.
-     */
-    private get burstTolerance(): number {
-        return (Math.max(1, Math.floor(this.options.burst)) - 1) * this.options.minIntervalMs;
-    }
-
-    private async takeTurn(ticket: Ticket): Promise<void> {
-        const now = this.options.now();
-        if (now >= this.nextSlot - this.burstTolerance && this.queued("interactive") + this.queued("bulk") === 0) {
-            this.nextSlot = Math.max(this.nextSlot, now) + this.options.minIntervalMs;
-            return;
-        }
-
-        const ahead = this.queued("interactive") + (ticket.lane === "bulk" ? this.queued("bulk") : 0);
-        const maxWait = ticket.lane === "bulk" ? this.options.maxBulkQueueWaitMs : this.options.maxQueueWaitMs;
-        const expectedWait = Math.max(0, this.nextSlot - this.burstTolerance - now) + ahead * this.options.minIntervalMs;
-        if (expectedWait > maxWait) {
-            throw new MusicBrainzError("MusicBrainz request queue is full, try again later", 503, true);
-        }
-
-        await new Promise<void>((resolve, reject) => {
-            const lane = this.queues[ticket.lane];
-            const waiters = lane.get(ticket.key) ?? [];
-            waiters.push({ ticket, deadline: now + maxWait, resolve, reject });
-            lane.set(ticket.key, waiters);
-            void this.pump();
-        });
-    }
-
-    // releases one waiter per interval until nobody is left. The clock used for a turn is never earlier than the
-    // slot it waited for, so a frozen test clock still moves forward.
-    private async pump(): Promise<void> {
-        if (this.pumping) return;
-        this.pumping = true;
-        try {
-            while (this.queued("interactive") + this.queued("bulk") > 0) {
-                let now = this.options.now();
-                const opens = this.nextSlot - this.burstTolerance;
-                if (now < opens) {
-                    await this.options.sleep(opens - now);
-                    now = Math.max(this.options.now(), opens);
-                }
-                const waiter = this.dequeue(now);
-                if (!waiter) continue;
-                this.nextSlot = Math.max(this.nextSlot, now) + this.options.minIntervalMs;
-                waiter.resolve();
-            }
-        } finally {
-            this.pumping = false;
-        }
-    }
-
-    // the next waiter to go: interactive first, round-robin over keys; anyone past their deadline is refused
-    private dequeue(now: number): Waiter | null {
-        for (const laneName of ["interactive", "bulk"] as const) {
-            const lane = this.queues[laneName];
-            for (const [key, waiters] of lane) {
-                lane.delete(key);
-                const waiter = waiters.shift()!;
-                // back of the line for this key's next request
-                if (waiters.length > 0) lane.set(key, waiters);
-                if (now > waiter.deadline) {
-                    waiter.reject(new MusicBrainzError("MusicBrainz request queue is full, try again later", 503, true));
-                    return null;
-                }
-                return waiter;
-            }
-        }
-        return null;
-    }
-
-    // someone interactive now waits on a fetch that was queued as bulk: move it to the interactive lane
-    private promote(ticket: Ticket): void {
-        ticket.lane = "interactive";
-        for (const [key, waiters] of this.queues.bulk) {
-            const index = waiters.findIndex((waiter) => waiter.ticket === ticket);
-            if (index < 0) continue;
-            const [waiter] = waiters.splice(index, 1);
-            if (waiters.length === 0) this.queues.bulk.delete(key);
-            const target = this.queues.interactive.get(key) ?? [];
-            target.push({ ...waiter!, deadline: Math.min(waiter!.deadline, this.options.now() + this.options.maxQueueWaitMs) });
-            this.queues.interactive.set(key, target);
-            return;
-        }
-    }
-
-    // MusicBrainz said "slow down" (429/503): nobody leaves before it has had a breather, not just this caller
-    private backOff(retryAfterSeconds: number | undefined): void {
-        const pause = Math.max((retryAfterSeconds ?? 0) * 1000, this.options.minIntervalMs * 2);
-        this.nextSlot = Math.max(this.nextSlot, this.options.now() + pause + this.burstTolerance);
-    }
-
     private assertBreakerClosed(): void {
         const now = this.options.now();
         if (this.openUntil === 0) return;
@@ -414,7 +299,7 @@ export class MusicBrainzRepository {
         this.probing = false;
     }
 
-    private async fetchWithRetry(url: string, ticket: Ticket): Promise<unknown> {
+    private async fetchWithRetry(url: string, ticket: QueueTicket): Promise<unknown> {
         this.assertBreakerClosed();
 
         let lastError: MusicBrainzError | null = null;
@@ -425,7 +310,7 @@ export class MusicBrainzRepository {
                 const wait = Math.max(backoff, (lastRetryAfter ?? 0) * 1000);
                 await this.options.sleep(wait);
             }
-            await this.takeTurn(ticket);
+            await this.queue.takeTurn(ticket);
 
             lastRetryAfter = undefined;
             try {
@@ -443,7 +328,7 @@ export class MusicBrainzRepository {
                     this.recordSuccess();
                     throw new MusicBrainzError(`MusicBrainz: ${message}`, response.status);
                 }
-                if (response.status === 429 || response.status === 503) this.backOff(response.retryAfter);
+                if (response.status === 429 || response.status === 503) this.queue.backOff(response.retryAfter);
                 lastError = new MusicBrainzError(`MusicBrainz: ${message}`, response.status === 429 ? 429 : 503, true);
             } catch (error) {
                 if (error instanceof MusicBrainzError && !error.retryable) throw error;

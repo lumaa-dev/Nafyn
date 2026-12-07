@@ -1,7 +1,8 @@
 // Hard filters: a result failing one of these is not returned, whatever its relevance.
 //
 //   * release status must be Official (no Bootleg, Promotion, Pseudo-Release)
-//   * the work needs an Official release on "Digital Media" - the only format Nafyn can match on Soulseek
+//   * a track needs an Official release on "Digital Media" - the only format Nafyn can match on Soulseek.
+//     Albums are not held to it: a release-group search does not say what formats its releases are on
 //   * Deluxe and Remaster editions of an ALBUM are out unless the query asked for one - but a TRACK is found
 //     through a Deluxe edition (bonus tracks live nowhere else); see `releaseQualifies`'s `tracks` option
 //   * Live and Remix works (a Live / Remix release-group, a "(Live ...)" title, a recording whose version is
@@ -187,7 +188,8 @@ export function isDigital(release: RawRelease): boolean {
  * need to be asked for.
  */
 export function releaseQualifies(release: RawRelease, work: WorkInfo, intent: QueryIntent, config: SearchConfig, options: { tracks?: boolean } = {}): boolean {
-    if (!isOfficial(release) || (config.requireDigitalMedia && !isDigital(release))) return false;
+    // a release that does not say its media is unknown, not non-digital: dropping it would empty good searches
+    if (!isOfficial(release) || (config.requireDigitalMedia && release.media !== undefined && !isDigital(release))) return false;
     if (options.tracks && !intent.wantsDeluxe) intent = { ...intent, wantsDeluxe: true };
     if (!workPasses(work, intent, config)) return false;
     const label = `${release.title ?? ""} ${release.disambiguation ?? ""}`;

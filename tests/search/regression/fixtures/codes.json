@@ -1,7 +1,7 @@
 {
  "requests": {
   "https://musicbrainz.org/ws/2/release?fmt=json&limit=25&query=barcode%3A(075678263323%20OR%200075678263323)": {
-   "created": "2026-10-22T18:54:10.086Z",
+   "created": "2026-12-07T00:15:03.431Z",
    "offset": 0,
    "releases": [
     {
@@ -226,277 +226,8 @@
     }
    ]
   },
-  "https://musicbrainz.org/ws/2/release?fmt=json&limit=100&query=rgid%3A(33b4653d-006e-3cc1-8afb-386b15a6cd6e)%20AND%20status%3Aofficial%20AND%20format%3A%22Digital%20Media%22": {
-   "created": "2026-10-22T18:54:10.177Z",
-   "offset": 0,
-   "releases": [
-    {
-     "id": "7bba9861-f7bb-4bee-b1df-14eb2fb7b65c",
-     "score": 100,
-     "title": "Led Zeppelin II",
-     "status": "Official",
-     "disambiguation": "Deluxe Edition | 24 bit/96 kHz",
-     "artist-credit": [
-      {
-       "name": "Led Zeppelin",
-       "artist": {
-        "id": "678d88b2-87b0-403b-b63d-5da7465aecc3",
-        "name": "Led Zeppelin",
-        "sort-name": "Led Zeppelin"
-       }
-      }
-     ],
-     "release-group": {
-      "id": "33b4653d-006e-3cc1-8afb-386b15a6cd6e",
-      "title": "Led Zeppelin II",
-      "primary-type": "Album"
-     },
-     "date": "2014-06-02",
-     "barcode": "0603497920068",
-     "track-count": 17,
-     "media": [
-      {
-       "id": "d0e6ca01-0514-3935-ac22-52d0e2898656",
-       "format": "Digital Media",
-       "track-count": 9
-      },
-      {
-       "id": "f1dc8055-cda6-3b81-abe9-abadf084d604",
-       "format": "Digital Media",
-       "track-count": 8
-      }
-     ]
-    },
-    {
-     "id": "fe05227e-73ad-4ee7-9f6c-89f6246c2cf2",
-     "score": 100,
-     "title": "Led Zeppelin II",
-     "status": "Official",
-     "disambiguation": "2014 remaster",
-     "artist-credit": [
-      {
-       "name": "Led Zeppelin",
-       "artist": {
-        "id": "678d88b2-87b0-403b-b63d-5da7465aecc3",
-        "name": "Led Zeppelin",
-        "sort-name": "Led Zeppelin"
-       }
-      }
-     ],
-     "release-group": {
-      "id": "33b4653d-006e-3cc1-8afb-386b15a6cd6e",
-      "title": "Led Zeppelin II",
-      "primary-type": "Album"
-     },
-     "date": "2014-06-03",
-     "asin": "B00KHDHI5A",
-     "track-count": 9,
-     "media": [
-      {
-       "id": "2257558f-35c9-388a-8cbd-69fda0f05031",
-       "format": "Digital Media",
-       "track-count": 9
-      }
-     ]
-    },
-    {
-     "id": "c4889ad4-55d4-4d23-8f27-5353750585fe",
-     "score": 100,
-     "title": "Led Zeppelin II",
-     "status": "Official",
-     "disambiguation": "deluxe edition",
-     "artist-credit": [
-      {
-       "name": "Led Zeppelin",
-       "artist": {
-        "id": "678d88b2-87b0-403b-b63d-5da7465aecc3",
-        "name": "Led Zeppelin",
-        "sort-name": "Led Zeppelin"
-       }
-      }
-     ],
-     "release-group": {
-      "id": "33b4653d-006e-3cc1-8afb-386b15a6cd6e",
-      "title": "Led Zeppelin II",
-      "primary-type": "Album"
-     },
-     "date": "2014-06-03",
-     "track-count": 17,
-     "media": [
-      {
-       "id": "c57ac186-7d00-3822-8525-8b01f87a44bb",
-       "format": "Digital Media",
-       "track-count": 17
-      }
-     ]
-    },
-    {
-     "id": "57eb35c9-0e7b-4b1e-a120-f63883e7aad3",
-     "score": 100,
-     "title": "Led Zeppelin II",
-     "status": "Official",
-     "disambiguation": "mastered for iTunes",
-     "artist-credit": [
-      {
-       "name": "Led Zeppelin",
-       "artist": {
-        "id": "678d88b2-87b0-403b-b63d-5da7465aecc3",
-        "name": "Led Zeppelin",
-        "sort-name": "Led Zeppelin"
-       }
-      }
-     ],
-     "release-group": {
-      "id": "33b4653d-006e-3cc1-8afb-386b15a6cd6e",
-      "title": "Led Zeppelin II",
-      "primary-type": "Album"
-     },
-     "date": "2014-06-03",
-     "barcode": "603497926145",
-     "track-count": 9,
-     "media": [
-      {
-       "id": "ae89dcea-e353-3e0e-a07f-7f7ae5b2a277",
-       "format": "Digital Media",
-       "track-count": 9
-      }
-     ]
-    },
-    {
-     "id": "0d1fc06f-4dcb-45b0-8fae-33deb44f46ed",
-     "score": 100,
-     "title": "Led Zeppelin II",
-     "status": "Official",
-     "artist-credit": [
-      {
-       "name": "Led Zeppelin",
-       "artist": {
-        "id": "678d88b2-87b0-403b-b63d-5da7465aecc3",
-        "name": "Led Zeppelin",
-        "sort-name": "Led Zeppelin"
-       }
-      }
-     ],
-     "release-group": {
-      "id": "33b4653d-006e-3cc1-8afb-386b15a6cd6e",
-      "title": "Led Zeppelin II",
-      "primary-type": "Album"
-     },
-     "date": "",
-     "barcode": "603497900831",
-     "track-count": 9,
-     "media": [
-      {
-       "id": "d76cb4fa-b07b-3d35-b5fb-853124ac4994",
-       "format": "Digital Media",
-       "track-count": 9
-      }
-     ]
-    },
-    {
-     "id": "4bc6a5d2-98bc-4e42-a46f-bbc90139fd9a",
-     "score": 100,
-     "title": "Led Zeppelin II",
-     "status": "Official",
-     "artist-credit": [
-      {
-       "name": "Led Zeppelin",
-       "artist": {
-        "id": "678d88b2-87b0-403b-b63d-5da7465aecc3",
-        "name": "Led Zeppelin",
-        "sort-name": "Led Zeppelin"
-       }
-      }
-     ],
-     "release-group": {
-      "id": "33b4653d-006e-3cc1-8afb-386b15a6cd6e",
-      "title": "Led Zeppelin II",
-      "primary-type": "Album"
-     },
-     "date": "2007-11-13",
-     "asin": "B0011Z5IUK",
-     "track-count": 9,
-     "media": [
-      {
-       "id": "a433b44b-0c11-33ff-9f65-2e3c17e652a5",
-       "format": "Digital Media",
-       "track-count": 9
-      }
-     ]
-    },
-    {
-     "id": "164f9f2e-5d0e-48c9-ad32-3853375cd9fa",
-     "score": 100,
-     "title": "Led Zeppelin II",
-     "status": "Official",
-     "disambiguation": "\"1994 remaster\"",
-     "artist-credit": [
-      {
-       "name": "Led Zeppelin",
-       "artist": {
-        "id": "678d88b2-87b0-403b-b63d-5da7465aecc3",
-        "name": "Led Zeppelin",
-        "sort-name": "Led Zeppelin"
-       }
-      }
-     ],
-     "release-group": {
-      "id": "33b4653d-006e-3cc1-8afb-386b15a6cd6e",
-      "title": "Led Zeppelin II",
-      "primary-type": "Album"
-     },
-     "date": "2012",
-     "barcode": "603497906178",
-     "track-count": 9,
-     "media": [
-      {
-       "id": "ddf38f9c-561c-384a-9731-c63577cbe175",
-       "format": "Digital Media",
-       "track-count": 9
-      }
-     ]
-    },
-    {
-     "id": "d39ef8e7-a0e4-4acf-99e0-33405399cd2d",
-     "score": 100,
-     "title": "Led Zeppelin II",
-     "status": "Official",
-     "disambiguation": "deluxe edition",
-     "artist-credit": [
-      {
-       "name": "Led Zeppelin",
-       "artist": {
-        "id": "678d88b2-87b0-403b-b63d-5da7465aecc3",
-        "name": "Led Zeppelin",
-        "sort-name": "Led Zeppelin"
-       }
-      }
-     ],
-     "release-group": {
-      "id": "33b4653d-006e-3cc1-8afb-386b15a6cd6e",
-      "title": "Led Zeppelin II",
-      "primary-type": "Album"
-     },
-     "date": "2014",
-     "barcode": "603497920051",
-     "track-count": 17,
-     "media": [
-      {
-       "id": "50dfdf1e-263f-432a-9c06-59bb9b54bae1",
-       "format": "Digital Media",
-       "track-count": 9
-      },
-      {
-       "id": "f6e45dce-76e8-45f8-a77e-e80a190c1041",
-       "format": "Digital Media",
-       "track-count": 8
-      }
-     ]
-    }
-   ]
-  },
   "https://musicbrainz.org/ws/2/release?fmt=json&limit=25&query=barcode%3A(012345678905%20OR%200012345678905)": {
-   "created": "2026-10-22T18:54:12.172Z",
+   "created": "2026-12-07T00:15:08.658Z",
    "offset": 0,
    "releases": [
     {
@@ -537,7 +268,7 @@
     {
      "id": "15f8b9c4-ac5f-4c7d-9a96-6b9aae3134fc",
      "score": 100,
-     "title": "Tercera Dimensi\u00f3n",
+     "title": "Tercera Dimensión",
      "status": "Official",
      "artist-credit": [
       {
@@ -551,7 +282,7 @@
      ],
      "release-group": {
       "id": "44c207c2-c073-4617-88d9-e7b336cc12d7",
-      "title": "Tercera Dimensi\u00f3n",
+      "title": "Tercera Dimensión",
       "primary-type": "Album"
      },
      "date": "2008",
@@ -599,21 +330,21 @@
     {
      "id": "4fa93368-e09c-4878-bcd4-c5844e233cbb",
      "score": 100,
-     "title": "30 a\u00f1os de vallenato",
+     "title": "30 años de vallenato",
      "status": "Official",
      "artist-credit": [
       {
-       "name": "Iv\u00e1n Ovalle",
+       "name": "Iván Ovalle",
        "artist": {
         "id": "231b8332-0564-4aa0-ad4e-a3d40aae924d",
-        "name": "Iv\u00e1n Ovalle",
-        "sort-name": "Ovalle, Iv\u00e1n"
+        "name": "Iván Ovalle",
+        "sort-name": "Ovalle, Iván"
        }
       }
      ],
      "release-group": {
       "id": "4886a98e-2716-4a4f-bad8-d1c41f722fd0",
-      "title": "30 a\u00f1os de vallenato",
+      "title": "30 años de vallenato",
       "primary-type": "Album"
      },
      "date": "2017-09-15",
@@ -713,20 +444,20 @@
     {
      "id": "62328919-b458-4b8c-8c07-b39a6b8772f8",
      "score": 100,
-     "title": "Le p'tit d\u00e9rangement",
+     "title": "Le p'tit dérangement",
      "artist-credit": [
       {
-       "name": "Le p'tit d\u00e9rangement",
+       "name": "Le p'tit dérangement",
        "artist": {
         "id": "c39ca3d4-c1f8-4c60-a330-7b8a1000e37d",
-        "name": "Le p'tit d\u00e9rangement",
-        "sort-name": "P'tit d\u00e9rangement, Le"
+        "name": "Le p'tit dérangement",
+        "sort-name": "P'tit dérangement, Le"
        }
       }
      ],
      "release-group": {
       "id": "c12fb190-5345-4abf-9da8-0dbad66f7f3f",
-      "title": "Le p'tit d\u00e9rangement",
+      "title": "Le p'tit dérangement",
       "primary-type": "Album"
      },
      "date": "2011",
@@ -901,7 +632,7 @@
     {
      "id": "4cf51c66-8779-4cad-9f42-71679a53634a",
      "score": 100,
-     "title": "National Lampoon\u2019s Christmas Vacation",
+     "title": "National Lampoon’s Christmas Vacation",
      "status": "Bootleg",
      "disambiguation": "Limited Edition",
      "artist-credit": [
@@ -917,7 +648,7 @@
      ],
      "release-group": {
       "id": "8b64da62-f891-3447-a2a9-6a8547fa9d0c",
-      "title": "National Lampoon\u2019s Christmas Vacation",
+      "title": "National Lampoon’s Christmas Vacation",
       "primary-type": "Album",
       "secondary-types": [
        "Soundtrack"
@@ -936,8 +667,8 @@
     }
    ]
   },
-  "https://musicbrainz.org/ws/2/release-group?fmt=json&limit=40&query=releasegroup%3A%22led%20zeppelin%20ii%22%20AND%20artist%3A%22led%20zeppelin%22%20AND%20status%3Aofficial": {
-   "created": "2026-10-22T18:54:13.250Z",
+  "https://musicbrainz.org/ws/2/release-group?fmt=json&limit=100&query=((((releasegroup%3A%22led%20zeppelin%20ii%22%5E10%20OR%20releasegroup%3A(led%20AND%20zeppelin%20AND%20ii)%5E5%20OR%20releasegroup%3A(led%20AND%20zeppelin~1%20AND%20ii))%20OR%20(alias%3A%22led%20zeppelin%20ii%22%5E5%20OR%20alias%3A(led%20AND%20zeppelin%20AND%20ii)%5E2.5%20OR%20alias%3A(led%20AND%20zeppelin~1%20AND%20ii)))%20AND%20(artist%3A%22led%20zeppelin%22%5E10%20OR%20artist%3A(led%20AND%20zeppelin)%5E5%20OR%20artist%3A(led%20AND%20zeppelin~1))))%20AND%20status%3Aofficial": {
+   "created": "2026-12-07T00:15:13.192Z",
    "offset": 0,
    "release-groups": [
     {
@@ -955,24 +686,24 @@
         "sort-name": "Led Zeppelin",
         "aliases": [
          {
-          "sort-name": "\u30ec\u30c3\u30c9\u30fb\u30c4\u30a7\u30c3\u30da\u30ea\u30f3",
-          "name": "\u30ec\u30c3\u30c9\u30fb\u30c4\u30a7\u30c3\u30da\u30ea\u30f3"
+          "sort-name": "レッド・ツェッペリン",
+          "name": "レッド・ツェッペリン"
          },
          {
           "sort-name": "Led Zeppelin",
           "name": "Led Zeppelin"
          },
          {
-          "sort-name": "\u30ec\u30c3\u30c9\u30fb\u30bc\u30c3\u30d7",
-          "name": "\u30ec\u30c3\u30c9\u30fb\u30bc\u30c3\u30d7"
+          "sort-name": "レッド・ゼップ",
+          "name": "レッド・ゼップ"
          },
          {
-          "sort-name": "\u30ec\u30c3\u30c9\u30bc\u30c3\u30d7",
-          "name": "\u30ec\u30c3\u30c9\u30bc\u30c3\u30d7"
+          "sort-name": "レッドゼップ",
+          "name": "レッドゼップ"
          },
          {
-          "sort-name": "\u30bc\u30c3\u30d7",
-          "name": "\u30bc\u30c3\u30d7"
+          "sort-name": "ゼップ",
+          "name": "ゼップ"
          },
          {
           "sort-name": "ledzep",
@@ -995,460 +726,12 @@
           "name": "Led Zepellin"
          },
          {
-          "sort-name": "\u30ec\u30c3\u30c9 \u30c4\u30a7\u30c3\u30da\u30ea\u30f3",
-          "name": "\u30ec\u30c3\u30c9 \u30c4\u30a7\u30c3\u30da\u30ea\u30f3"
+          "sort-name": "レッド ツェッペリン",
+          "name": "レッド ツェッペリン"
          },
          {
-          "sort-name": "\u30ec\u30c3\u30c9\u30c4\u30a7\u30c3\u30da\u30ea\u30f3",
-          "name": "\u30ec\u30c3\u30c9\u30c4\u30a7\u30c3\u30da\u30ea\u30f3"
-         },
-         {
-          "sort-name": "Led Zepplin",
-          "name": "Led Zepplin"
-         },
-         {
-          "sort-name": "Led Zep",
-          "name": "Led Zep"
-         }
-        ]
-       }
-      }
-     ],
-     "releases": [
-      {
-       "id": "1edd5844-7a0e-41bc-b122-fa6b1d402c83",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "80d99d0d-93d9-4f9a-8873-7c3f7dd5ab7f",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "66a211d6-9b56-4eb1-8bde-06456c8388fe",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "ffd29f20-e0e4-4d42-b476-0a5ea7e0c3ba",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "56685555-ad19-4968-ac2c-6525897681b4",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "7e4a5c43-eb33-49ad-baf3-6d794dc26b60",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "d39ef8e7-a0e4-4acf-99e0-33405399cd2d",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "0fc6adbb-cc6a-4825-a4be-01b0a35844de",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "35317cff-f99a-4baf-93b0-bb456190c480",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "aa9e9070-32da-4dd3-bab5-e8b430f28032",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "a3396fed-af4e-474a-83f6-555b15424acd",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "8ba96cce-73f4-4d2d-80d9-99d9cab46e53",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "2ac3b867-02d7-47fb-a360-f1f5828d5e9b",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "4caaad0c-79f2-4d08-8eb3-b3a6a3229bbf",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "472aea5a-ef4f-360f-84b9-0ed21abcec65",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "812ab973-05b8-4542-9c42-a8e934a785cc",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "b01b8dc4-a033-4f3c-8623-f77e9a2f34a3",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "929b2b59-9a4e-4e8d-96f4-49a86153fec6",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "e91ed5de-bee1-4246-b64c-3218ef64ab0b",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "7bba9861-f7bb-4bee-b1df-14eb2fb7b65c",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "0d1fc06f-4dcb-45b0-8fae-33deb44f46ed",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "164f9f2e-5d0e-48c9-ad32-3853375cd9fa",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "295470dc-66e4-4d93-a464-25cb2ee03aaf",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "743c0976-3f48-4109-841c-cd5158536a45",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "5f1fc485-bc31-478f-9a4e-5b7aec3a2a93",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "672b9d14-15c1-4a14-a62c-9600629d3b07",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "18ba83c2-354c-4ebc-918d-8795f821747f",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "3687ea29-1243-4b0b-8983-35197365327d",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "ba07bb97-6239-4a27-9c27-6a4e6996ba64",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "0848b6e5-858b-4219-9df6-6cbe8705a191",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "c2ac2fe1-817d-4979-ad7b-40b3e880645c",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "9421d5a3-c6bd-4a3b-ade1-007831920694",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "3f06b417-926a-4566-b180-fb09fb7b3552",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "a650ab1f-283d-4630-9e44-69d8d099144a",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "af1fda38-1832-443a-8af6-2519804c0ca2",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "9b2b4f9f-4bcb-3130-90bb-db8261b27f28",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "2c2d301d-30de-44fd-89f4-e2d78a4a9de2",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "3b5b27bc-776d-4e2b-b7da-6a02b4ce20bc",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "1eedb603-6818-4201-a934-4a537abb59e4",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "0529e595-a06a-461b-916e-5f4a69cba847",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "c6b2d713-feec-4592-b3c4-1cc8b971a189",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "f0e7c9b0-f5a5-3022-89a6-48c94e965fc8",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "44a720dd-6fe8-4c97-8503-aa9023e02bd3",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "c918d2fa-24ed-3b9f-8cfa-94c7a3417960",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "dd235704-a182-415c-bb8e-9033bffe2817",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "a19631e2-b689-44e2-b9d1-2879f45410e4",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "f79e96d2-fb5d-4a41-bf45-4a270133b631",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "cdb24572-175c-4317-9bf4-9411979439f9",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "8808b68e-fdb9-4830-9345-184709039ceb",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "4bc6a5d2-98bc-4e42-a46f-bbc90139fd9a",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "fe05227e-73ad-4ee7-9f6c-89f6246c2cf2",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "57eb35c9-0e7b-4b1e-a120-f63883e7aad3",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "97e89db2-e0fe-3e49-8183-ec846c2892ce",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "ab45f915-cd5a-4929-8b3a-9048efe052e5",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "d7be0adc-dbcb-3a6c-878c-ddac4dc711f5",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "87e8eaa5-2285-4fd5-b392-f0e8bad5b2f9",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "ee5fd8b2-59da-4ba3-8356-25d7a04efb41",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "8e4600bc-cd9a-4822-b615-d9095dc6cf8e",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "3a02aff7-7b03-425e-bc2f-2ab8f7edf679",
-       "title": "Led Zeppelin II: Whola Lotta Love",
-       "status": "Bootleg"
-      },
-      {
-       "id": "57fc464a-a8da-3b4c-a7de-6ca260297f65",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "8e4ddfc0-c68c-3f77-9248-340e665d18b7",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "6950a53c-c22b-431d-a0e9-639ffda0c470",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "de3ba4ad-1865-4f08-af15-dd4273b8fe09",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "bffe742c-7e3a-4fef-9630-9df459a34470",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "c4889ad4-55d4-4d23-8f27-5353750585fe",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "7f6aca4e-faf4-4f62-a6a7-e1b6fe50308e",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "04f0936c-1d0b-4901-872b-aad32826562f",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "ca108fb0-b6f2-45ff-89f6-d13e18792cf4",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "fe0aec30-6538-4ff6-98e1-2af99e93ac1f",
-       "title": "Led Zeppelin II",
-       "status": "Bootleg"
-      },
-      {
-       "id": "1e16716f-ed6c-4390-afe5-94267f9c4254",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "e85b6f60-4293-3cf2-ba44-7f653d3887f1",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "3c33c843-148e-4323-9b44-868ac0656456",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      },
-      {
-       "id": "c85c1ab1-2cfa-444c-a092-eadefd1bd927",
-       "title": "Led Zeppelin II",
-       "status": "Official"
-      }
-     ]
-    }
-   ]
-  },
-  "https://musicbrainz.org/ws/2/release-group?fmt=json&limit=40&query=releasegroup%3A(led%20AND%20zeppelin%20AND%20ii)%20AND%20artist%3A(led%20AND%20zeppelin)%20AND%20status%3Aofficial": {
-   "created": "2026-10-22T18:54:13.622Z",
-   "offset": 0,
-   "release-groups": [
-    {
-     "id": "33b4653d-006e-3cc1-8afb-386b15a6cd6e",
-     "score": 100,
-     "title": "Led Zeppelin II",
-     "first-release-date": "1969-10-22",
-     "primary-type": "Album",
-     "artist-credit": [
-      {
-       "name": "Led Zeppelin",
-       "artist": {
-        "id": "678d88b2-87b0-403b-b63d-5da7465aecc3",
-        "name": "Led Zeppelin",
-        "sort-name": "Led Zeppelin",
-        "aliases": [
-         {
-          "sort-name": "\u30ec\u30c3\u30c9\u30fb\u30c4\u30a7\u30c3\u30da\u30ea\u30f3",
-          "name": "\u30ec\u30c3\u30c9\u30fb\u30c4\u30a7\u30c3\u30da\u30ea\u30f3"
-         },
-         {
-          "sort-name": "Led Zeppelin",
-          "name": "Led Zeppelin"
-         },
-         {
-          "sort-name": "\u30ec\u30c3\u30c9\u30fb\u30bc\u30c3\u30d7",
-          "name": "\u30ec\u30c3\u30c9\u30fb\u30bc\u30c3\u30d7"
-         },
-         {
-          "sort-name": "\u30ec\u30c3\u30c9\u30bc\u30c3\u30d7",
-          "name": "\u30ec\u30c3\u30c9\u30bc\u30c3\u30d7"
-         },
-         {
-          "sort-name": "\u30bc\u30c3\u30d7",
-          "name": "\u30bc\u30c3\u30d7"
-         },
-         {
-          "sort-name": "ledzep",
-          "name": "ledzep"
-         },
-         {
-          "sort-name": "Bootleg Zeppelin",
-          "name": "Bootleg Zeppelin"
-         },
-         {
-          "sort-name": "LZ",
-          "name": "LZ"
-         },
-         {
-          "sort-name": "Led Zepplelin",
-          "name": "Led Zepplelin"
-         },
-         {
-          "sort-name": "Led Zepellin",
-          "name": "Led Zepellin"
-         },
-         {
-          "sort-name": "\u30ec\u30c3\u30c9 \u30c4\u30a7\u30c3\u30da\u30ea\u30f3",
-          "name": "\u30ec\u30c3\u30c9 \u30c4\u30a7\u30c3\u30da\u30ea\u30f3"
-         },
-         {
-          "sort-name": "\u30ec\u30c3\u30c9\u30c4\u30a7\u30c3\u30da\u30ea\u30f3",
-          "name": "\u30ec\u30c3\u30c9\u30c4\u30a7\u30c3\u30da\u30ea\u30f3"
+          "sort-name": "レッドツェッペリン",
+          "name": "レッドツェッペリン"
          },
          {
           "sort-name": "Led Zepplin",
@@ -1833,7 +1116,7 @@
    ]
   },
   "https://musicbrainz.org/ws/2/recording?fmt=json&limit=25&query=isrc%3AGBAHT1600302": {
-   "created": "2026-10-22T18:54:52.460Z",
+   "created": "2026-12-07T00:15:13.282Z",
    "offset": 0,
    "recordings": [
     {
@@ -1851,16 +1134,16 @@
         "sort-name": "Lipa, Dua",
         "aliases": [
          {
-          "sort-name": "\ub450\uc544\ub9ac\ud30c",
-          "name": "\ub450\uc544\ub9ac\ud30c"
+          "sort-name": "두아리파",
+          "name": "두아리파"
          },
          {
           "sort-name": "Dua Lipa",
-          "name": "\ub450\uc544 \ub9ac\ud30c"
+          "name": "두아 리파"
          },
          {
           "sort-name": "Dua Lipa",
-          "name": "\u30c7\u30e5\u30a2\u30fb\u30ea\u30d1"
+          "name": "デュア・リパ"
          },
          {
           "sort-name": "Dula Peep",
@@ -2042,7 +1325,7 @@
       },
       {
        "id": "4b72388b-4c8f-4470-b04b-2a9dba543753",
-       "title": "Radical Optimism Tour \u2013 \u010cesk\u00e1 Republika",
+       "title": "Radical Optimism Tour – Česká Republika",
        "status": "Official",
        "artist-credit": [
         {
@@ -2083,7 +1366,7 @@
       },
       {
        "id": "13d08982-35dd-4eea-8f86-673e1c607c6a",
-       "title": "Radical Optimism Tour \u2013 Espa\u00f1a",
+       "title": "Radical Optimism Tour – España",
        "status": "Official",
        "artist-credit": [
         {
@@ -2165,7 +1448,7 @@
       },
       {
        "id": "edf86f23-a89a-46ef-bc98-b590c0f7fdd1",
-       "title": "Radical Optimism Tour \u2013 Italia",
+       "title": "Radical Optimism Tour – Italia",
        "status": "Official",
        "artist-credit": [
         {
@@ -2206,7 +1489,7 @@
       },
       {
        "id": "e57511d3-1b6b-4bf1-a524-62da986ba137",
-       "title": "Radical Optimism Tour \u2013 \u00c9ire",
+       "title": "Radical Optimism Tour – Éire",
        "status": "Official",
        "artist-credit": [
         {
@@ -2247,7 +1530,7 @@
       },
       {
        "id": "d3af3b27-e703-4383-ab4e-46031d3ea08e",
-       "title": "Radical Optimism Tour \u2013 Deutschland",
+       "title": "Radical Optimism Tour – Deutschland",
        "status": "Official",
        "artist-credit": [
         {
@@ -2288,7 +1571,7 @@
       },
       {
        "id": "13ef2d04-f80d-4061-99aa-a3ac885e63cb",
-       "title": "Radical Optimism Tour \u2013 Canada",
+       "title": "Radical Optimism Tour – Canada",
        "status": "Official",
        "artist-credit": [
         {
@@ -2329,7 +1612,7 @@
       },
       {
        "id": "19e658cc-da58-4b7f-ae8b-a500521055ac",
-       "title": "Radical Optimism Tour \u2013 Belgien, Belgi\u00eb, Belgique",
+       "title": "Radical Optimism Tour – Belgien, België, Belgique",
        "status": "Official",
        "artist-credit": [
         {
@@ -2411,7 +1694,7 @@
       },
       {
        "id": "709c3758-849a-4ed6-981c-e174fb5d8dc1",
-       "title": "Radical Optimism Tour \u2013 France",
+       "title": "Radical Optimism Tour – France",
        "status": "Official",
        "artist-credit": [
         {
@@ -2452,7 +1735,7 @@
       },
       {
        "id": "12f6af15-24b2-4098-a56b-dff83afb81b5",
-       "title": "Radical Optimism Tour \u2013 USA",
+       "title": "Radical Optimism Tour – USA",
        "status": "Official",
        "artist-credit": [
         {
@@ -2772,7 +2055,7 @@
        "id": "95f78576-664d-45ff-9254-5e98938f50ac",
        "title": "Dua Lipa",
        "status": "Official",
-       "disambiguation": "hi\u2010res, explicit",
+       "disambiguation": "hi‐res, explicit",
        "artist-credit": [
         {
          "name": "Dua Lipa",
@@ -3081,7 +2364,7 @@
        "id": "3a68ec2c-536e-4827-944d-d40b0113dcc2",
        "title": "Dua Lipa",
        "status": "Withdrawn",
-       "disambiguation": "deluxe, kaleidoscope cover, hi\u2010res, explicit",
+       "disambiguation": "deluxe, kaleidoscope cover, hi‐res, explicit",
        "artist-credit": [
         {
          "name": "Dua Lipa",
@@ -3119,7 +2402,7 @@
        "id": "ddf00a75-4e94-411a-855d-8b244dda359f",
        "title": "Dua Lipa",
        "status": "Withdrawn",
-       "disambiguation": "kaleidoscope cover, hi\u2010res, explicit",
+       "disambiguation": "kaleidoscope cover, hi‐res, explicit",
        "artist-credit": [
         {
          "name": "Dua Lipa",
@@ -3157,7 +2440,7 @@
        "id": "a7d21b7f-688b-4e57-ab3e-cede6889931d",
        "title": "Dua Lipa",
        "status": "Official",
-       "disambiguation": "hi\u2010res, explicit",
+       "disambiguation": "hi‐res, explicit",
        "artist-credit": [
         {
          "name": "Dua Lipa",
@@ -3581,7 +2864,7 @@
        "id": "701fd060-1e01-4c06-b802-65c678127822",
        "title": "Dua Lipa (deluxe edition)",
        "status": "Official",
-       "disambiguation": "hi\u2010res, explicit",
+       "disambiguation": "hi‐res, explicit",
        "artist-credit": [
         {
          "name": "Dua Lipa",
@@ -4244,7 +3527,7 @@
   }
  },
  "covers": {
-  "https://coverartarchive.org/release/4bc6a5d2-98bc-4e42-a46f-bbc90139fd9a/front": 307,
+  "https://coverartarchive.org/release-group/33b4653d-006e-3cc1-8afb-386b15a6cd6e/front": 307,
   "https://coverartarchive.org/release/2a355e68-9c0c-4389-acae-d390836c11ed/front": 307
  }
 }

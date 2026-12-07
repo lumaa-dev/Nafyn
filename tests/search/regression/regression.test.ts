@@ -41,18 +41,18 @@ describe("self-titled debut vs numbered sequels", () => {
 });
 
 describe("remaster vs original", () => {
-    test("by default the qualifying release is not a remaster", async () => {
+    test("by default: the album, dated by its first release", async () => {
         const [hit] = await run("remaster-default");
         expect(hit!.id).toBe(ABBEY_ROAD);
-        expect(`${hit!.releaseTitle}`).not.toMatch(/remaster|deluxe/i);
+        expect(hit!.releaseDate).toStartWith("1969");
     });
 
-    test("asking for the remaster allows remaster releases (a different, earlier qualifying release)", async () => {
+    test("asking for the remaster finds the same album: which edition is decided on its page", async () => {
         const [original] = await run("remaster-default");
         const [asked] = await run("remaster-asked");
         expect(asked!.id).toBe(ABBEY_ROAD);
-        expect(asked!.releaseId).not.toBe(original!.releaseId);
-        expect(asked!.releaseDate! < original!.releaseDate!).toBe(true);
+        expect(asked!.releaseId).toBeNull();
+        expect(asked!.releaseDate).toBe(original!.releaseDate);
     });
 });
 

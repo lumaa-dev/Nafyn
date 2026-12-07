@@ -1,18 +1,19 @@
-// The search pipeline: normalize -> recall -> prescore -> verify (hard filters) -> cover check -> rank.
+// The search pipeline: normalize -> recall -> prescore -> filter -> cover check -> rank.
 //
-//   recall      several searches from different angles (phrase, loose terms, alias/artist, UPC/ISRC); their
-//               candidates are merged, and one that surfaced from several searches gains a little score
+//   recall      ONE boosted Lucene query per kind (phrase ^10, all words ^5, one-edit fuzzy and alias fallbacks,
+//               every reading of the text OR-ed together, see `primaryQuery`). More angles (artist ids, kana,
+//               the artist's catalogue, UPC/ISRC) only when that found nothing convincing
 //   prescore    title containment, artist similarity (with aliases and sort names), the "different album"
-//               guard and the relevance gate - all offline, so the network-bound steps only see plausible hits
-//   verify      MusicBrainz search payloads do not tell whether a release-group has an Official digital
-//               release, so that is checked with one batched release search (see `verifyAlbums`)
+//               guard and the relevance gate - all offline
+//   filter      on what the search payload says. Nothing is asked of the `release` index: which edition an
+//               album is downloaded or shown as is the album page's business
 //   rank        lexicographic, FRONT COVER FIRST (see `compareResults`)
 //
 // Albums are searched at release-group level, tracks at recording level. Everything MusicBrainz goes through
 // the repository; the engine has no HTTP of its own.
 
 import type { MusicBrainzRepository } from "../musicbrainzRepository";
-import { luceneAnyTerms, luceneFuzzyTerms, luceneQuote, luceneTerms } from "../musicbrainzRepository";
+import { luceneAnyTerms, luceneBoosted, luceneQuote, luceneTerms } from "../musicbrainzRepository";
 import { barcodeForms, parseIsrc, parseUpc, sameBarcode } from "./codes";
 import type { SearchConfig } from "./config";
 import type { CoverArtChecker } from "./coverArt";
@@ -38,13 +39,19 @@ export interface SearchDeps {
     repo: Pick<MusicBrainzRepository, "request">,
     cover: Pick<CoverArtChecker, "hasFront">,
     config: SearchConfig,
-    log?: (message: string) => void
+    log?: (message: string) => void,
+    /** Every release-group / recording MusicBrainz answered with, for the local index. Must not throw. */
+    onEntities?: (entities: SearchEntities) => void
 }
+
+export type SearchEntities = { kind: "album", entities: RawReleaseGroup[] } | { kind: "track", entities: RawRecording[] };
 
 export interface SearchPage {
     results: SearchResult[],
     /** Results that passed every filter before `limit`/`offset` were applied. */
-    total: number
+    total: number,
+    /** Some MusicBrainz search failed: the list may be missing results and is not worth keeping. */
+    partial: boolean
 }
 
 // ---------------------------------------------------------------- interpretations
@@ -126,7 +133,7 @@ function baseInterpretations(input: SearchInput, config: SearchConfig): Interpre
     return readings;
 }
 
-/** The most an artist-catalogue recall asks for: MusicBrainz' own maximum page. */
+/** MusicBrainz' own maximum page: the primary query and a catalogue recall ask for a whole one. */
 const CATALOGUE_LIMIT = 100;
 
 // ---------------------------------------------------------------- candidates
@@ -381,6 +388,7 @@ class Pipeline {
             if (this.kind === "album" && source !== "recording-release") {
                 started.push(this.request<ReleaseGroupSearch>("/release-group", query, limit, offset).then((response) => () => {
                     let found = 0;
+                    if (response?.["release-groups"]?.length) this.deps.onEntities?.({ kind: "album", entities: response["release-groups"] });
                     for (const group of response?.["release-groups"] ?? []) {
                         this.add(pool, this.candidateFromGroup(group, source));
                         found++;
@@ -390,6 +398,7 @@ class Pipeline {
             } else {
                 started.push(this.request<RecordingSearch>("/recording", query, limit, offset).then((response) => () => {
                     let found = 0;
+                    if (response?.recordings?.length) this.deps.onEntities?.({ kind: "track", entities: response.recordings });
                     for (const recording of response?.recordings ?? []) {
                         if (this.kind === "track") {
                             this.add(pool, this.candidateFromRecording(recording, source));
@@ -462,21 +471,40 @@ class Pipeline {
         return [...ids];
     }
 
+    /**
+     * The plain readings of the request in one Lucene query: what used to be a phrase search, a loose one, an
+     * alias one and a fuzzy one. MusicBrainz ranks by what matched, the boosts say what matters. The joint
+     * reading is not part of it: its any-word match brings in look-alikes, so it only runs as a fallback.
+     */
+    private primaryQuery(entity: string, official: string): string | null {
+        const readings: string[] = [];
+        for (const interpretation of this.interpretations) {
+            if (interpretation.variant || interpretation.joint) continue;
+            const title = interpretation.title ? this.queryText(interpretation.title) : "";
+            const artist = interpretation.artist ? this.queryText(interpretation.artist) : "";
+            const clauses: string[] = [];
+            // `alias` is where MusicBrainz indexes the Latin title of a non-Latin work (二十歳の恋 = "Hatachi no Koi")
+            if (title) clauses.push(`(${luceneBoosted(entity, title)} OR ${luceneBoosted("alias", title, { boost: 0.5 })})`);
+            // "just an artist" is the weaker reading of free text, and a fuzzy artist alone is mostly noise
+            if (artist) clauses.push(luceneBoosted("artist", artist, title ? {} : { boost: 0.4, fuzzy: false }));
+            if (clauses.length > 0) readings.push(clauses.length > 1 ? `(${clauses.join(" AND ")})` : clauses[0]!);
+        }
+        const unique = [...new Set(readings)];
+        return unique.length > 0 ? `(${unique.join(" OR ")}) AND ${official}` : null;
+    }
+
     private async recallText(pool: Map<string, Candidate>): Promise<void> {
         const entity = this.kind === "album" ? "releasegroup" : "recording";
         const official = "status:official";
 
-        // wave 1: the quoted phrase and the same words unquoted, asked together (neither depends on the other)
-        await this.angles(pool, [
-            { source: "phrase", build: (i) => this.join([this.fieldClause(entity, i.title, "phrase"), this.fieldClause("artist", i.artist, "phrase")], official) },
-            { source: "terms", build: (i) => this.join([this.fieldClause(entity, i.title, "terms"), this.fieldClause("artist", i.artist, "terms")], official) }
-        ]);
+        const primary = this.primaryQuery(entity, official);
+        if (primary) await this.angle(pool, "primary", () => primary, "base", CATALOGUE_LIMIT);
         await this.deepen(pool, entity, official);
 
-        // free text that may be an artist and a title in one string: the words are not all in either field, so
-        // neither wave 1 search can find it. Any word in the title and any in the credit, best-matching first...
+        // free text that may be an artist and a title in one string: the words are not all in either field. Any word
+        // in the title and any in the credit, best-matching first...
         if (this.hasJoint() && !this.convincing(pool)) {
-            await this.angle(pool, "joint-terms", (i) => (i.title ? this.jointTermsQuery(i.title, entity, official) : null), "joint");
+            await this.angle(pool, "joint-terms", (i) => (i.title ? this.jointTermsQuery(i.title, entity, official) : null), "joint", CATALOGUE_LIMIT);
         }
         // ...and when that is not enough (a typo in every word, a split word), the catalogue of the artist named in it
         if (this.hasJoint() && !this.convincing(pool)) {
@@ -487,7 +515,7 @@ class Pipeline {
             }
         }
 
-        // wave 2, only when wave 1 was not convincing: other angles (alias/artist, recordings on a release of that name)
+        // only when that was not convincing: other angles (alias/artist, recordings on a release of that name)
         if (!this.convincing(pool)) {
             // the artist lookup and the recording-release search do not depend on each other: both go out now
             const recordingRelease = this.kind === "album"
@@ -504,20 +532,12 @@ class Pipeline {
             await Promise.all([aliasAngle(), recordingRelease]);
         }
 
-        // wave 3: the title in another script or spelling. MusicBrainz indexes the transliterated title a
-        // Latin-script release gives a recording (and an alias of a release-group) under `alias`, which is
-        // where "Hatachi no Koi" lives for 二十歳の恋; a typo gets one fuzzy try; romaji is also read as kana.
+        // romaji read as kana, for a title MusicBrainz only has in kana
         if (!this.convincing(pool)) {
-            await this.angle(pool, "title-alias", (i) => (i.title ? this.join([this.aliasClause(i.title, "phrase"), this.fieldClause("artist", i.artist, "phrase")], official) : null));
-        }
-        if (!this.convincing(pool)) {
-            await this.angles(pool, [
-                { source: "title-fuzzy", build: (i) => (i.title ? this.join([this.aliasClause(i.title, "fuzzy", entity), this.fieldClause("artist", i.artist, "terms")], official) : null) },
-                { source: "title-kana", build: (i) => (i.title ? this.join([this.fieldClause(entity, i.title, "phrase"), this.fieldClause("artist", i.artist, "phrase")], official) : null), kind: "variant" }
-            ]);
+            await this.angle(pool, "title-kana", (i) => (i.title ? this.join([this.fieldClause(entity, i.title, "phrase"), this.fieldClause("artist", i.artist, "phrase")], official) : null), "variant");
         }
 
-        // wave 4: the artist is known (a Latin spelling finds the artist through its aliases) but no title matched:
+        // the artist is known (a Latin spelling finds the artist through its aliases) but no title matched:
         // MusicBrainz holds nothing searchable under the Latin title (a pseudo-release's track title is not indexed),
         // so take the artist's catalogue and let the scoring compare the title through its romanization
         if (!this.convincing(pool) && this.interpretations.some((i) => i.artist && i.title)) {
@@ -576,7 +596,7 @@ class Pipeline {
     /**
      * A bare title shared by dozens of works ("Chimera": 148 official release-groups) fills the first page with
      * exact matches (half of it or more once compilations and the like are gone), and which of them MusicBrainz lists first is arbitrary - so the one asked for may not be
-     * there at all. Only when that page is saturated, the next 100 are fetched too.
+     * there at all. Only then, whole pages of the exact title are fetched too.
      */
     private async deepen(pool: Map<string, Candidate>, entity: string, official: string): Promise<void> {
         // a request that names the artist is narrowed by it; and a text with no title in it has nothing to page through
@@ -589,20 +609,11 @@ class Pipeline {
         }
         if (exact < pageSize / 2) return;
         this.crowded = true;
-        // two more pages at most: past 240 works named alike nothing separates them anyway
-        for (let page = 0; page < 2; page++) {
-            const found = await this.angle(pool, "phrase-deep", (i) => (i.title && !i.artist ? this.join([this.fieldClause(entity, i.title, "phrase")], official) : null), "base", 100, pageSize + page * 100);
+        // three pages at most: past 300 works named alike nothing separates them anyway
+        for (let page = 0; page < 3; page++) {
+            const found = await this.angle(pool, "phrase-deep", (i) => (i.title && !i.artist ? this.join([this.fieldClause(entity, i.title, "phrase")], official) : null), "base", 100, page * 100);
             if (found < 100) return;
         }
-    }
-
-    /** `alias:"x"`, or for the fuzzy mode `(entity:(x~) OR alias:(x~))`. */
-    private aliasClause(norm: NormalizedText, mode: "phrase" | "fuzzy", entity?: string): string | null {
-        const text = this.queryText(norm);
-        if (!text) return null;
-        if (mode === "phrase") return `alias:${luceneQuote(text)}`;
-        const terms = luceneFuzzyTerms(text);
-        return `(${entity}:(${terms}) OR alias:(${terms}))`;
     }
 
     // is there already a near-perfect, plausible candidate? then the slower angles are skipped
@@ -865,65 +876,24 @@ class Pipeline {
         return false;
     }
 
-    // ---------------------------------------------------------------- verification
+    // ---------------------------------------------------------------- filters
 
-    private async digitalReleases(ids: string[], field: "rgid" | "reid"): Promise<Map<string, RawRelease[]>> {
-        const found = new Map<string, RawRelease[]>();
-        const batchSize = field === "rgid" ? 6 : 12;
-
-        const format = this.config.requireDigitalMedia ? ` AND format:${luceneQuote("Digital Media")}` : "";
-
-        const batches: string[][] = [];
-        for (let i = 0; i < ids.length; i += batchSize) batches.push(ids.slice(i, i + batchSize));
-
-        // the batches are independent: asked together, merged in order
-        const responses = await Promise.all(batches.map((batch) => this.request<ReleaseSearch>("/release", `${field}:(${batch.join(" OR ")}) AND status:official${format}`, 100)));
-
-        const crowded: string[] = [];
-        batches.forEach((batch, index) => {
-            const response = responses[index];
-            const releases = response?.releases ?? [];
-            for (const release of releases) {
-                const key = field === "rgid" ? release["release-group"]?.id : release.id;
-                if (!key) continue;
-                const list = found.get(key) ?? [];
-                list.push(release);
-                found.set(key, list);
-            }
-            // a full page may have crowded some groups out; ask for those one by one
-            if (field === "rgid" && (response?.count ?? 0) > releases.length) {
-                crowded.push(...batch.filter((candidate) => !found.has(candidate)));
-            }
-        });
-
-        const singles = await Promise.all(crowded.map((id) => this.request<ReleaseSearch>("/release", `rgid:${id} AND status:official${format}`, 25)));
-        crowded.forEach((id, index) => {
-            const single = singles[index];
-            if (single?.releases?.length) found.set(id, single.releases);
-        });
-        return found;
+    /**
+     * How much a work's types count against it: not an Album, Single or EP, or carrying a secondary type the query
+     * did not ask for (Soundtrack, Mixtape...). Live, Remix, Compilation and the like never get this far unasked.
+     */
+    private typePenalty(candidate: Candidate): number {
+        const primary = candidate.primaryType?.toLowerCase();
+        const minor = primary && !["album", "single", "ep"].includes(primary) ? this.config.minorTypePenalty : 0;
+        const wanted = (type: string) => (type === "live" && this.intent.wantsLive) || (type === "remix" && this.intent.wantsRemix);
+        const noise = candidate.secondaryTypes.some((type) => !wanted(type.toLowerCase())) ? this.config.secondaryTypePenalty : 0;
+        return minor + noise;
     }
 
-    private async verify(evaluated: Evaluated[]): Promise<Evaluated[]> {
-        if (evaluated.length === 0) return [];
-
-        if (this.kind === "album") {
-            const releases = await this.digitalReleases(evaluated.map((entry) => entry.candidate.id), "rgid");
-            for (const entry of evaluated) entry.candidate.releases = releases.get(entry.candidate.id) ?? [];
-        } else {
-            // the recording payload carries status and media for each release; any release without media is checked in a batch
-            const unknown = new Set<string>();
-            for (const entry of evaluated) {
-                for (const release of entry.candidate.releases) if (release.media === undefined) unknown.add(release.id);
-            }
-            if (unknown.size > 0) {
-                const checked = await this.digitalReleases([...unknown], "reid");
-                for (const entry of evaluated) {
-                    entry.candidate.releases = entry.candidate.releases.flatMap((release) =>
-                        release.media === undefined ? (checked.get(release.id) ?? []).map((full) => ({ ...release, ...full, "release-group": release["release-group"] ?? full["release-group"] })) : [release]);
-                }
-            }
-        }
+    private verify(evaluated: Evaluated[]): Evaluated[] {
+        // a release-group search lists its releases with a title and a status, not their formats: an album is
+        // judged on that, and the Digital Media rule is a track's only (a recording's releases carry media)
+        const config = this.kind === "album" ? { ...this.config, requireDigitalMedia: false } : this.config;
 
         const survivors: Evaluated[] = [];
         for (const entry of evaluated) {
@@ -937,7 +907,7 @@ class Pipeline {
                         secondaryTypes: group?.["secondary-types"] ?? candidate.secondaryTypes
                     },
                     this.intent,
-                    this.config,
+                    config,
                     // a track is found through a Deluxe edition too (bonus tracks)
                     { tracks: candidate.kind === "track" }
                 );
@@ -952,7 +922,7 @@ class Pipeline {
             // a track found on both the standard and a Deluxe edition is shown on the standard one
             const edition = (release: RawRelease) => candidate.kind === "track" && !this.intent.wantsDeluxe
                 && (hasDeluxeKeyword(`${release.title ?? ""} ${release.disambiguation ?? ""} ${release["release-group"]?.title ?? ""}`, this.config)) ? 1 : 0;
-            // albums: earliest official digital release; tracks (payload has no dates): standard edition, then
+            // albums: earliest dated release; tracks (payload has no dates): standard edition, then
             // album before EP before single
             qualifying.sort((a, b) => candidate.kind === "album"
                 ? sortableDate(a.date).localeCompare(sortableDate(b.date))
@@ -961,7 +931,8 @@ class Pipeline {
 
             const best = qualifying[0]!;
             // the edition asked for wins the tie against the plain one: they are the same work, and dedupe keeps one
-            const label = `${best.title ?? ""} ${best.disambiguation ?? ""} ${candidate.title}`;
+            const labels = candidate.kind === "album" ? qualifying : [best];
+            const label = `${labels.map((release) => `${release.title ?? ""} ${release.disambiguation ?? ""}`).join(" ")} ${candidate.title}`;
             if ((this.intent.wantsDeluxe && hasDeluxeKeyword(label, this.config)) || (this.intent.wantsRemaster && hasRemasterKeyword(label, this.config))) {
                 entry.relevance += EDITION_NUDGE;
             }
@@ -973,6 +944,7 @@ class Pipeline {
             } else if (!candidate.firstReleaseDate && best.date) {
                 candidate.firstReleaseDate = best.date;
             }
+            entry.relevance -= this.typePenalty(candidate);
             survivors.push(entry);
         }
         return survivors;
@@ -987,11 +959,10 @@ class Pipeline {
                 const entry = entries[index];
                 if (!entry) return;
                 const best = entry.candidate.qualifying[0]!;
-                const hasFrontCover = await this.deps.cover.hasFront({
-                    releaseId: best.id,
-                    releaseGroupId: entry.candidate.kind === "album" ? entry.candidate.id : entry.candidate.albumId,
-                    known: best["cover-art-archive"]
-                });
+                // an album is shown with its release-group's cover; a track with its release's
+                const hasFrontCover = await this.deps.cover.hasFront(entry.candidate.kind === "album"
+                    ? { releaseId: null, releaseGroupId: entry.candidate.id }
+                    : { releaseId: best.id, releaseGroupId: entry.candidate.albumId, known: best["cover-art-archive"] });
                 out[index] = { ...entry, hasFrontCover };
             }
         };
@@ -1010,8 +981,8 @@ class Pipeline {
         }
         prescored.sort((a, b) => b.relevance - a.relevance);
 
-        // albums need a network round trip per batch of release-groups, so only the most relevant are verified;
-        // a recording's releases arrive with the search itself, so every plausible one is filtered for free
+        // an album costs a cover check, so only the most relevant go on; every plausible recording is filtered
+        // first, since many fail on their releases
         const budget = this.kind === "album" ? this.config.maxVerified : this.config.candidatePool;
         // when more works tie on an exact match than the budget covers (dozens of works named alike), the newest
         // of them are the ones verified - the order MusicBrainz listed them in is arbitrary
@@ -1021,9 +992,9 @@ class Pipeline {
                 || (b.candidate.firstReleaseDate ?? "").localeCompare(a.candidate.firstReleaseDate ?? ""));
         }
 
-        const verified = await this.verify(prescored.slice(0, budget));
+        const verified = this.verify(prescored.slice(0, budget));
 
-        // the HEAD requests are what costs for tracks: best first, and among equals the work with the most
+        // the HEAD requests are what costs: best first, and among equals the work with the most
         // qualifying releases (the canonical recording, not a one-off)
         verified.sort((a, b) => b.relevance - a.relevance || b.candidate.qualifying.length - a.candidate.qualifying.length);
         this.funnel.candidates += pool.size;
@@ -1067,10 +1038,30 @@ class Pipeline {
             throw this.failures[0];
         }
 
-        const results = [...evaluated.values()].map((entry) => this.toResult(entry));
+        return markBestResult(this.ranked([...evaluated.values()]), this.config);
+    }
+
+    get partial(): boolean {
+        return this.failures.length > 0;
+    }
+
+    private ranked(entries: Scored[]): SearchResult[] {
+        const results = entries.map((entry) => this.toResult(entry));
         const newest = newestByArtist(results);
         results.sort((a, b) => compareResults(a, b, this.config.primaryTypeOrder, newest));
-        return markBestResult(dedupe(results, this.kind, this.config), this.config);
+        return dedupe(results, this.kind, this.config);
+    }
+
+    /** The same scoring over entities already held locally. Nobody is the best result of an incomplete list. */
+    async rankLocal(entities: Array<RawReleaseGroup | RawRecording>): Promise<SearchResult[]> {
+        if (this.interpretations.length === 0) return [];
+        const pool = new Map<string, Candidate>();
+        for (const entity of entities) {
+            this.add(pool, this.kind === "album"
+                ? this.candidateFromGroup(entity as RawReleaseGroup, "local")
+                : this.candidateFromRecording(entity as RawRecording, "local"));
+        }
+        return this.ranked(await this.evaluateAll(pool));
     }
 
     private toResult(entry: Scored): SearchResult {
@@ -1085,9 +1076,10 @@ class Pipeline {
             artist: creditDisplay(candidate.credits),
             primaryType: candidate.primaryType,
             secondaryTypes: candidate.secondaryTypes,
-            releaseDate: candidate.kind === "album" ? (best.date ?? candidate.firstReleaseDate) : (candidate.firstReleaseDate ?? best.date ?? null),
-            releaseId: best.id,
-            releaseTitle: best.title ?? null,
+            releaseDate: candidate.firstReleaseDate || best.date || null,
+            // which edition of an album is meant is decided on its own page, not here
+            releaseId: candidate.kind === "album" ? null : best.id,
+            releaseTitle: candidate.kind === "album" ? null : (best.title ?? null),
             albumId: candidate.albumId,
             length: candidate.length,
             hasFrontCover: entry.hasFrontCover,
@@ -1232,14 +1224,21 @@ export function markBestResult(ranked: SearchResult[], config: SearchConfig): Se
 
 // ---------------------------------------------------------------- entry points
 
-function page(results: SearchResult[], limit: number, offset: number): SearchPage {
-    return { results: results.slice(offset, offset + limit), total: results.length };
+async function search(kind: "album" | "track", input: SearchInput, deps: SearchDeps, limit: number, offset: number): Promise<SearchPage> {
+    const pipeline = new Pipeline(kind, input, deps);
+    const results = await pipeline.run();
+    return { results: results.slice(offset, offset + limit), total: results.length, partial: pipeline.partial };
 }
 
 export async function searchAlbums(input: SearchInput, deps: SearchDeps, limit = 20, offset = 0): Promise<SearchPage> {
-    return page(await new Pipeline("album", input, deps).run(), limit, offset);
+    return search("album", input, deps, limit, offset);
 }
 
 export async function searchTracks(input: SearchInput, deps: SearchDeps, limit = 20, offset = 0): Promise<SearchPage> {
-    return page(await new Pipeline("track", input, deps).run(), limit, offset);
+    return search("track", input, deps, limit, offset);
+}
+
+/** Ranks release-groups / recordings from the local index exactly like MusicBrainz' answers, with no request to it. */
+export function rankStored(kind: "album" | "track", input: SearchInput, entities: Array<RawReleaseGroup | RawRecording>, deps: SearchDeps): Promise<SearchResult[]> {
+    return new Pipeline(kind, input, deps).rankLocal(entities);
 }

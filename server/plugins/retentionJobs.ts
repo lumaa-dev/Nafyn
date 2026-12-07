@@ -16,8 +16,10 @@ import { pruneRecentlyPlayedOlderThan } from "~~/server/core/recentlyPlayed";
 import { getSetting } from "~~/server/core/appSettings";
 import { pruneNotifiedSubscriptions } from "~~/server/core/releaseSubscriptions";
 import { pruneFinishedImports } from "~~/server/core/imports";
+import { pruneSearchStore } from "~~/server/core/searchStore";
 import { sweepApnTokens } from "~~/server/utils/apn";
 import { sweepCoverCache } from "~~/server/utils/coverArtCache";
+import { sweepSeekableCache } from "~~/server/utils/seekableAudio";
 import { readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -44,6 +46,10 @@ const NOTIFIED_SUBSCRIPTION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 // the cached Cover Art Archive images (.data/art) are re-fetchable, so they are only ever capped, oldest first
 const COVER_CACHE_MAX_BYTES = 500 * 1024 * 1024;
+
+// the seekable copies the mobile apps stream (.data/stream) are rebuilt on demand
+const STREAM_CACHE_MAX_BYTES = 2 * 1024 * 1024 * 1024;
+const STREAM_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 // downloads are staged in .data/tmp and removed on every exit of the pipeline; a crash or kill mid-download is
 // the one way a file is left there, and nothing else would ever look. Anything this old is not in use.
@@ -86,10 +92,16 @@ async function tick(): Promise<void> {
     const imports = await pruneFinishedImports();
     if (imports > 0) console.info(`[retention] removed ${imports} finished playlist imports`);
 
+    // stored searches and indexed catalogue entries nobody has come back to; all of it is re-fetchable
+    const searches = await pruneSearchStore();
+    if (searches > 0) console.info(`[retention] removed ${searches} old search cache rows`);
+
     const tmpFiles = await sweepTmp();
     if (tmpFiles > 0) console.info(`[retention] removed ${tmpFiles} abandoned download temp files`);
     const covers = await sweepCoverCache(COVER_CACHE_MAX_BYTES);
     if (covers > 0) console.info(`[retention] evicted ${covers} cached covers`);
+    const copies = await sweepSeekableCache(STREAM_CACHE_MAX_BYTES, STREAM_CACHE_MAX_AGE_MS);
+    if (copies > 0) console.info(`[retention] evicted ${copies} seekable stream copies`);
 }
 
 export default defineNitroPlugin(() => {

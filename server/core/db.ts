@@ -2,6 +2,7 @@
 import mysql from "mysql2/promise";
 import { createInsightsTables, resolveTableOptions } from "./insightsSchema";
 import { runMigrations } from "./migrations";
+import { createSearchTables } from "./searchStore";
 import { createRecommendationTables } from "./recSchema";
 
 let pool: mysql.Pool | null = null;
@@ -535,6 +536,7 @@ export async function initDatabases(): Promise<void> {
     await createMediaChildTables();
     await createInsightsTables();
     await createRecommendationTables();
+    await createSearchTables();
     await runMigrations();
 }
 

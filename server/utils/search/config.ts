@@ -64,6 +64,11 @@ export interface SearchConfig {
     /** `clauseFactor` when the text is at least three words long: that is a phrase, not a name. */
     clauseLongFactor: number,
 
+    /** Taken off a work that is neither an Album, a Single nor an EP. */
+    minorTypePenalty: number,
+    /** Taken off a work carrying a secondary type the query did not ask for. */
+    secondaryTypePenalty: number,
+
     // ---- ranking ----
     /** Preference order when everything else ties; earlier wins. */
     primaryTypeOrder: PrimaryType[],
@@ -73,7 +78,8 @@ export interface SearchConfig {
     /** The top result must beat the runner-up by this much, or nobody is flagged (ambiguous). */
     bestResultMargin: number,
     /**
-     * Only works with an Official "Digital Media" release qualify. On for the search page; a playlist import turns
+     * Only tracks with an Official "Digital Media" release qualify (an album search does not say its formats, so
+     * this never applies to albums). On for the search page; a playlist import turns
      * it off (`resolveImportedTrack`): the track demonstrably exists digitally, MusicBrainz may only list the CD.
      */
     requireDigitalMedia: boolean,
@@ -179,6 +185,8 @@ export const DEFAULT_SEARCH_CONFIG: SearchConfig = {
     jointTypoRatio: 0.83,
     clauseFactor: 0.85,
     clauseLongFactor: 0.97,
+    minorTypePenalty: 0.02,
+    secondaryTypePenalty: 0.02,
 
     primaryTypeOrder: ["album", "ep", "single", "broadcast", "other"],
 

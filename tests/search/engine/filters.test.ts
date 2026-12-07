@@ -25,9 +25,21 @@ for (const serverFilters of [true, false]) {
             expect(await find(mixed, { title: "Single", artist: "Band" }, serverFilters)).toEqual(["m"]);
         });
 
-        test("a work without an official Digital Media release is dropped", async () => {
-            const world = { groups: [album("cd", "Vinyl Only", "Band", { releases: [{ id: "c1", format: "CD" }, { id: "c2", format: '12" Vinyl' }] })] };
-            expect(await find(world, { title: "Vinyl Only", artist: "Band" }, serverFilters)).toEqual([]);
+        test("a track without an official Digital Media release is dropped", async () => {
+            const releases = [{ id: "c1", format: "CD" }, { id: "c2", format: '12" Vinyl' }];
+            const world: World = {
+                groups: [album("cd", "Vinyl Only", "Band", { releases })],
+                recordings: [{ id: "t", title: "Vinyl Song", artist: "Band", on: releases.map((release) => ({ group: "cd", release })) }],
+                serverFilters
+            };
+            expect((await searchTracks({ title: "Vinyl Song", artist: "Band" }, stubDeps(world))).results).toEqual([]);
+        });
+
+        test("an album is not held to a format, and no release is asked for to find out", async () => {
+            const world = { groups: [album("cd", "Vinyl Only", "Band", { releases: [{ id: "c1", format: "CD" }] })], serverFilters };
+            const deps = stubDeps(world, { covered: ["cd"] });
+            expect((await searchAlbums({ title: "Vinyl Only", artist: "Band" }, deps)).results.map((r) => r.id)).toEqual(["cd"]);
+            expect(deps.repo.calls.map((call) => call.path)).not.toContain("/release");
         });
 
         test("a CD plus a digital release is kept", async () => {
@@ -83,20 +95,15 @@ for (const serverFilters of [true, false]) {
             };
             const found = await find(world, { title: "Record", artist: "Band" }, serverFilters);
             expect(found).toEqual(["plain"]);
-            // …and the plain group is judged on its plain release, not on the earlier deluxe/remaster ones
-            const deps = stubDeps({ ...world, serverFilters }, { covered: ["plain", "r1"] });
-            const [hit] = (await searchAlbums({ title: "Record", artist: "Band" }, deps)).results;
-            expect(hit?.releaseId).toBe("r1");
-
-            // asked for: the edition qualifies (the three groups are one work, so dedupe keeps the best-ranked - the
-            // one whose release IS the deluxe edition)
+            // asked for: the edition qualifies (the three groups are one work, so dedupe keeps the best-ranked - one
+            // that is, or holds, the edition asked for)
             const asked = stubDeps({ ...world, serverFilters }, { covered: ["deluxe", "remaster", "plain", "deluxe-r1", "r1", "r2", "r3"] });
             const deluxe = (await searchAlbums({ title: "Record Deluxe Edition", artist: "Band" }, asked)).results;
             expect(deluxe).toHaveLength(1);
-            expect(deluxe[0]!.releaseTitle).toMatch(/deluxe/i);
+            expect(["deluxe", "plain"]).toContain(deluxe[0]!.id);
             const remaster = (await searchAlbums({ title: "Record Remastered", artist: "Band" }, asked)).results;
             expect(remaster).toHaveLength(1);
-            expect(["r3", "remaster-r1"]).toContain(remaster[0]!.releaseId!);
+            expect(remaster[0]!.id).toBe("remaster");
         });
     });
 }

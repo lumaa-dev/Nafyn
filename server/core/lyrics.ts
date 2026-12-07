@@ -25,12 +25,10 @@ interface LyricsProvider {
 	fetch: (lookup: TrackLookup, media: MediaRow) => Promise<(ParsedLyrics & { credit?: UnisonCredit }) | null>;
 }
 
-// in this order: the syllable-timed community providers first, then Portato (word-timed), then Cider (needs the
-// track's catalogue id), then LRCLIB, which has the widest coverage but mostly line-timed lyrics
 const LYRICS_PROVIDERS: LyricsProvider[] = [
 	{ provider: Provider.Unison, fetch: (lookup) => fetchUnison(lookup) },
-	{ provider: Provider.BetterLyrics, fetch: (lookup) => fetchBetterLyrics(lookup) },
 	{ provider: Provider.BetterLyricsPortato, fetch: (lookup) => fetchBetterLyricsPortato(lookup) },
+	{ provider: Provider.BetterLyrics, fetch: (lookup) => fetchBetterLyrics(lookup) },
 	{ provider: Provider.Cider, fetch: (lookup, media) => media.amId ? fetchCiderLyrics(media.amId, durationMsOf(lookup)) : Promise.resolve(null) },
 	{ provider: Provider.Lrclib, fetch: (lookup) => fetchLrclib(lookup) },
 ];
