@@ -116,7 +116,7 @@ function playMedia(media: MediaRow) {
 
 function shuffle() {
   const shuffled = [...familiar.value].sort(() => Math.random() - 0.5);
-  if (shuffled[0]) play(shuffled[0], shuffled);
+  if (shuffled[0]) play(shuffled[0], shuffled, undefined, { shuffled: true });
 }
 
 const { playingId, failedIds, togglePreview } = usePreview();

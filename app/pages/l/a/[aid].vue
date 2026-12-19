@@ -95,7 +95,7 @@ function playFrom(track: MediaRow) {
 function shuffleAll() {
   if (tracks.value.length === 0) return;
   const shuffled = [...tracks.value].sort(() => Math.random() - 0.5);
-  play(shuffled[0]!, shuffled, { type: "album", refId: aid });
+  play(shuffled[0]!, shuffled, { type: "album", refId: aid }, { shuffled: true });
 }
 
 const { openMenu, openBulkMenu } = useMediaMenu();

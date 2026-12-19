@@ -9,7 +9,7 @@
 // is currently master. Only the master's own browser can actually run usePlayer()'s mutators, because the
 // real <audio> engine is module-level state local to that one tab.
 import type { MediaRow } from "~~/server/core/library";
-import { usePlayer, type PlayerState, type PlayContext, type QueuePosition } from "./usePlayer";
+import { usePlayer, type PlayerState, type PlayContext, type PlayOptions, type QueuePosition } from "./usePlayer";
 import { useUnitySettings, useUnitySessionOverride, syncUnitySettings } from "./useUnitySettings";
 import { useAuthToken } from "./useAuthToken";
 
@@ -268,7 +268,7 @@ export const useUnity = () => {
         masterStatus,
         masterDeviceLabel,
         takeover,
-        play: wrapMutator("play", (track: MediaRow, queue?: MediaRow[], context?: PlayContext) => realPlayer.play(track, queue, context)),
+        play: wrapMutator("play", (track: MediaRow, queue?: MediaRow[], context?: PlayContext, options?: PlayOptions) => realPlayer.play(track, queue, context, options)),
         togglePlay: wrapMutator("togglePlay", () => realPlayer.togglePlay()),
         stop: wrapMutator("stop", () => realPlayer.stop()),
         next: wrapMutator("next", () => realPlayer.next()),

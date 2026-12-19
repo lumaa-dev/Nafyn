@@ -6,8 +6,13 @@ import type { Ref } from "vue";
 import { enqueuePlayEvent, bindPlayTracking, getHistoryState, isTrackingSuppressed, reportNowPlaying, useHistoryEnabled, type PlaySource } from "./usePlayTracking";
 import { usePlaybackSettings, type PlaybackSettings } from "./usePlaybackSettings";
 import { useAuthToken } from "./useAuthToken";
+import { arrangeShuffled, shuffleUpcoming } from "~/utils/shuffle";
 
 export type RepeatMode = "off" | "queue" | "track";
+
+export interface PlayOptions {
+    shuffled?: boolean;
+}
 
 export interface PlayContext {
     type: RecentlyPlayedType;
@@ -490,6 +495,8 @@ function startCrossfade(state: PlayerState, nextIndex: number) {
     const fade: Crossfade = { outgoing, incoming, endsAt: Number.POSITIVE_INFINITY };
     crossfade = fade;
 
+    // repeat-queue wrapping round starts the source over
+    if (nextIndex <= state.currentIndex) playedIds = [];
     // the outgoing track played to its natural end as far as the listener is concerned
     endSegment("ended");
     state.currentIndex = nextIndex;
@@ -537,6 +544,7 @@ function finishCrossfade() {
 function activateDeck(state: PlayerState, deck: Deck, track: MediaRow) {
     // every track change - manual jump, automatic advance or crossfade - comes through here
     leaveLoadedTrack(state, track);
+    playedIds = [...playedIds.filter((id) => id !== track.id), track.id];
     activeDeckIndex = getDecks(state).indexOf(deck);
     startSegment(track);
     state.currentTime = deck.el.currentTime;
@@ -579,6 +587,25 @@ function updatePositionState(el: HTMLAudioElement) {
 // bumped on every load/crossfade so a play() promise from a since-superseded one can tell it's stale and
 // not stomp state.isPlaying for whatever track is actually loaded now
 let loadToken = 0;
+
+// the songs heard from the current source (the album, playlist or list the queue was started from), oldest first:
+// a shuffle of that source leaves them out. Unrelated to `state.history`, which spans every source.
+let playedIds: string[] = [];
+// what `playedIds` belongs to: the play context, or else the set of songs that were started
+let sourceKey: string | null = null;
+let sourceIds = new Set<string>();
+
+// forgets what was heard when `queue` is another source than the one before
+function enterSource(queue: MediaRow[], context?: PlayContext) {
+    const key = context ? `${context.type}:${context.refId}` : null;
+    const ids = new Set(queue.map((t) => t.id));
+    const same = key === null
+        ? sourceKey === null && ids.size === sourceIds.size && [...ids].every((id) => sourceIds.has(id))
+        : key === sourceKey;
+    if (!same) playedIds = [];
+    sourceKey = key;
+    sourceIds = ids;
+}
 
 // loads whatever `state.currentIndex` now points to - a manual jump (play, skip, queue click) or an automatic
 // advance with no crossfade. Uses the idle deck when it already has that track preloaded.
@@ -640,6 +667,7 @@ function goToOffset(state: PlayerState, offset: 1 | -1): boolean {
             return true;
         }
         target = 0;
+        playedIds = [];
     }
 
     state.currentIndex = target;
@@ -672,6 +700,9 @@ function stop(state: PlayerState) {
     // back to what a fresh page load looks like: nothing is playing, so nothing is "where it came from" either
     // (volume, mute and repeat are the listener's settings, not playback state, and stay)
     currentContext = null;
+    playedIds = [];
+    sourceKey = null;
+    sourceIds = new Set();
 }
 
 let mediaSessionActionsBound = false;
@@ -760,9 +791,17 @@ export const usePlayer = () => {
 
     // plays `track` immediately; if `queue` is given it replaces the whole queue (e.g. "play this track from this list"), otherwise the track is appended and jumped to.
     // `context` records where playback was started from (a track list, an album, a playlist) into "recently played" -
-    // omit it for internal/derived plays (queue navigation, repeat, etc.) that don't represent a fresh "play this" action
-    function play(track: MediaRow, queue?: MediaRow[], context?: PlayContext) {
-        if (queue) {
+    // omit it for internal/derived plays (queue navigation, repeat, etc.) that don't represent a fresh "play this" action.
+    // `options.shuffled`: `queue` is a freshly shuffled source ("Shuffle"), so the songs already heard from it go behind
+    // the current one and playback starts on one that was not (`track` is ignored).
+    function play(track: MediaRow, queue?: MediaRow[], context?: PlayContext, options?: PlayOptions) {
+        if (queue) enterSource(queue, context);
+        if (queue && options?.shuffled) {
+            const arranged = arrangeShuffled(queue, playedIds);
+            playedIds = arranged.played;
+            state.value.queue = arranged.queue;
+            state.value.currentIndex = arranged.start;
+        } else if (queue) {
             state.value.queue = queue;
             state.value.currentIndex = queue.findIndex(t => t.id === track.id);
         } else {
@@ -831,17 +870,13 @@ export const usePlayer = () => {
         storeRepeat(state.value.repeat);
     }
 
-    // reorders what plays after the current track, at random (Fisher-Yates); the current track, the tracks before
-    // it and the history stay where they are
+    // reorders what plays after the current track, at random; songs already heard from this source go behind the
+    // current one instead of being shuffled back in, and the history stays as it is
     function shuffleQueue() {
         const s = state.value;
-        const start = upcomingStart(s);
-        for (let i = s.queue.length - 1; i > start; i--) {
-            const j = start + Math.floor(Math.random() * (i - start + 1));
-            const a = s.queue[i]!;
-            s.queue[i] = s.queue[j]!;
-            s.queue[j] = a;
-        }
+        const shuffled = shuffleUpcoming(s.queue, s.currentIndex, playedIds);
+        s.queue = shuffled.queue;
+        s.currentIndex = shuffled.currentIndex;
     }
 
     function setRepeat(mode: RepeatMode) {
@@ -875,6 +910,7 @@ export const usePlayer = () => {
     // everything already queued. With nothing playing, it simply starts playing.
     function addToQueue(track: MediaRow, position: QueuePosition = "end") {
         const s = state.value;
+        playedIds = playedIds.filter((id) => id !== track.id); // asked for again
         if (s.currentIndex === -1) {
             s.queue = [track];
             skipToIndex(s, 0);
@@ -939,6 +975,9 @@ export const usePlayer = () => {
         s.history = [...(snapshot.history ?? [])];
         currentContext = null;
         loadedTrackExempt = true;
+        // another device's session: what it heard is not carried over
+        playedIds = [];
+        enterSource(s.queue);
         loadCurrent(s, snapshot.isPlaying);
         seek(snapshot.currentTime);
     }

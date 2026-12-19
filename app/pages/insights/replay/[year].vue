@@ -104,7 +104,7 @@ function shuffle() {
     [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
   }
   const first = shuffled[0];
-  if (first) play(first, shuffled);
+  if (first) play(first, shuffled, undefined, { shuffled: true });
 }
 
 async function load() {

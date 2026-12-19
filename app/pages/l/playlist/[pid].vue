@@ -347,7 +347,7 @@ function shuffleAll() {
   const ordered = displayEntries.value.map((e) => e.media);
   if (ordered.length === 0) return;
   const shuffled = [...ordered].sort(() => Math.random() - 0.5);
-  play(shuffled[0]!, shuffled, { type: "playlist", refId: pid });
+  play(shuffled[0]!, shuffled, { type: "playlist", refId: pid }, { shuffled: true });
 }
 
 // add tracks
