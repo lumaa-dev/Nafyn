@@ -9,12 +9,17 @@ export const REQUEST_EVENTS = [
     "request.failed"
 ] as const;
 
-export const NOTIFICATION_EVENTS = [...REQUEST_EVENTS, "release.out"] as const;
+// someone featured a track on Discover (core/featured.ts). Webhooks only: the push has its own account-wide switch
+// (Settings -> Notifications), so a device never filters it
+export const FEATURED_EVENTS = ["featured.created"] as const;
+
+export const NOTIFICATION_EVENTS = [...REQUEST_EVENTS, "release.out", ...FEATURED_EVENTS] as const;
 
 export type NotificationEvent = typeof NOTIFICATION_EVENTS[number];
 
-// global (instance) webhooks only ever see request events - a release subscription is one person's business
-export const GLOBAL_WEBHOOK_EVENTS: readonly NotificationEvent[] = REQUEST_EVENTS;
+// global (instance) webhooks see request events and featured tracks (instance-wide news) - a release subscription
+// is one person's business
+export const GLOBAL_WEBHOOK_EVENTS: readonly NotificationEvent[] = [...REQUEST_EVENTS, ...FEATURED_EVENTS];
 
 export function isNotificationEvent(value: unknown): value is NotificationEvent {
     return typeof value === "string" && (NOTIFICATION_EVENTS as readonly string[]).includes(value);

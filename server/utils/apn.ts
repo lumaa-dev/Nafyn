@@ -441,7 +441,7 @@ export async function sweepApnTokens(staleDays: number): Promise<void> {
     await db.prepare(`DELETE FROM apn_activity_tokens WHERE kind = 'nowplaying' AND createdAt < ?`).run(Date.now() - 86_400_000);
 }
 
-async function deviceTargets(userIds: string[], kind: ApnDeviceKind, event?: NotificationEvent | "custom", excludeSessionIds?: ReadonlySet<string> | string): Promise<(ApnTarget & { sessionId: string, userId: string })[]> {
+async function deviceTargets(userIds: string[], kind: ApnDeviceKind, event?: NotificationEvent | "custom" | "featured", excludeSessionIds?: ReadonlySet<string> | string): Promise<(ApnTarget & { sessionId: string, userId: string })[]> {
     const excluded = typeof excludeSessionIds === "string" ? new Set([excludeSessionIds]) : excludeSessionIds;
     if (userIds.length === 0) return [];
     const placeholders = userIds.map(() => "?").join(", ");
@@ -451,7 +451,8 @@ async function deviceTargets(userIds: string[], kind: ApnDeviceKind, event?: Not
     return rows
         .filter((row) => !excluded?.has(row.sessionId))
         .filter((row) => {
-            // a hand-written notification is not one of the events a device can filter out
+            // a hand-written notification or a featured track is not one of the events a device can filter out
+            // (featured tracks have their own account-wide switch, Settings -> Notifications)
             if (!event || !isNotificationEvent(event)) return true;
             const events = parseEvents(row.events);
             return events === null || events.includes(event);
@@ -596,7 +597,7 @@ export interface PerUserAlert {
  * With `perUser`, each person's devices get their own copy: badge = their unread count, `notificationId` in the
  * deep-link data (so opening the push marks that inbox row read).
  */
-export async function sendNotificationToUsers(userIds: string[], event: NotificationEvent | "custom", alert: ApnAlert, excludeSessionIds?: ReadonlySet<string>, perUser?: ReadonlyMap<string, PerUserAlert>): Promise<void> {
+export async function sendNotificationToUsers(userIds: string[], event: NotificationEvent | "custom" | "featured", alert: ApnAlert, excludeSessionIds?: ReadonlySet<string>, perUser?: ReadonlyMap<string, PerUserAlert>): Promise<void> {
     if (!pushEnabled()) return;
     const targets = await deviceTargets(userIds, "alert", event, excludeSessionIds);
     if (!perUser) {

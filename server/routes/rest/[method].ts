@@ -41,6 +41,7 @@ import {
     type PlaylistRow
 } from "~~/server/core/playlists";
 import { recordRecentlyPlayed } from "~~/server/core/recentlyPlayed";
+import { getFeaturedPlaylist, FEATURED_PLAYLIST_ID, isFeaturedPlaylistId } from "~~/server/core/featured";
 import { getReplayMix, listReplayYears, isReplayPlaylistId, parseReplayPlaylistId, replayPlaylistId, ALL_TIME_YEAR } from "~~/server/core/replayMix";
 import { insertPlayEvents } from "~~/server/core/playEvents";
 import { scrobblePlays, sendNowPlaying } from "~~/server/core/listenbrainzAccounts";
@@ -155,6 +156,44 @@ async function replayNodes(userId: string): Promise<SubsonicNode[]> {
     const years = await listReplayYears(userId);
     const nodes = await Promise.all(years.map((entry) => replayNode(userId, entry.year, entry.refreshedAt, false)));
     return nodes.filter((n): n is SubsonicNode => n !== null);
+}
+
+// --- Featured Tracks, exposed read-only ---------------------------------------------------------------
+//
+// Like the Replay Mix, the Featured Tracks playlist is not a row in `playlists` (server/core/featured.ts), so it
+// has its own id here - "featured" - and its own node builder. Every account sees the same one, newest feature
+// first, and every song in it can be streamed by anyone (findPlayableEntry). Subsonic clients can browse and play
+// it; every mutating handler rejects the id outright, like the Replay Mix's.
+const MAX_FEATURED_SONGS = 1000;
+
+async function featuredNode(userId: string, withSongs: boolean): Promise<SubsonicNode | null> {
+    const { entries } = await getFeaturedPlaylist(userId, MAX_FEATURED_SONGS, 0);
+    if (entries.length === 0) return null;
+
+    // newest first: the playlist changes exactly when something is featured
+    const stamp = entries[0]!.featuredAt;
+    const row = {
+        id: FEATURED_PLAYLIST_ID,
+        ownerId: "",
+        title: "Featured Tracks",
+        description: "Every track featured on Nafyn, newest first. Read-only.",
+        privacy: "public",
+        image: null,
+        sortMode: "manual",
+        createdAt: entries[entries.length - 1]!.featuredAt,
+        updatedAt: stamp
+    } as PlaylistRow;
+
+    if (!withSongs) {
+        return playlistNode(row, entries.length, entries.reduce((sum, e) => sum + e.media.duration, 0));
+    }
+
+    const filePathByMediaId = await findAnyFilePathsForMedia(entries.map((e) => e.media.id));
+    return playlistWithSongsNode(
+        row,
+        entries.map((e) => ({ media: e.media })) as unknown as Parameters<typeof playlistWithSongsNode>[1],
+        filePathByMediaId
+    );
 }
 
 // addEntries() relies on playlist_entries' FK constraint on mediaId to reject unknown songs - translate
@@ -304,11 +343,18 @@ const handlers: Record<string, Handler> = {
             const duration = entries.reduce((sum, e) => sum + e.media.duration, 0);
             return playlistNode(playlist, entries.length, duration);
         }));
-        return [el("playlists", {}, asList([...nodes, ...await replayNodes(user.id)]))];
+        const featured = await featuredNode(user.id, false);
+        return [el("playlists", {}, asList([...(featured ? [featured] : []), ...nodes, ...await replayNodes(user.id)]))];
     },
 
     getPlaylist: async (_event, query, user) => {
         const id = requireParam(query, "id");
+
+        if (isFeaturedPlaylistId(id)) {
+            const node = await featuredNode(user.id, true);
+            if (!node) throw new SubsonicApiError(SubsonicErrors.notFound);
+            return [node];
+        }
 
         // resolved before getPlaylistById, which could never match a replay id anyway
         const replayYear = parseReplayPlaylistId(id);
@@ -340,7 +386,7 @@ const handlers: Record<string, Handler> = {
         if (existingId) {
             // "not authorized" rather than the "not found" the lookup below would give: the mix does exist,
             // it just cannot be written to, by this user or any other
-            if (isReplayPlaylistId(existingId)) throw new SubsonicApiError(SubsonicErrors.notAuthorized);
+            if (isReplayPlaylistId(existingId) || isFeaturedPlaylistId(existingId)) throw new SubsonicApiError(SubsonicErrors.notAuthorized);
 
             playlist = await getPlaylistById(existingId);
             if (!playlist) throw new SubsonicApiError(SubsonicErrors.notFound);
@@ -369,7 +415,7 @@ const handlers: Record<string, Handler> = {
     // tracks, rather than createPlaylist's "replace the whole song list" approach
     updatePlaylist: async (_event, query, user) => {
         const id = requireParam(query, "playlistId");
-        if (isReplayPlaylistId(id)) throw new SubsonicApiError(SubsonicErrors.notAuthorized);
+        if (isReplayPlaylistId(id) || isFeaturedPlaylistId(id)) throw new SubsonicApiError(SubsonicErrors.notAuthorized);
 
         const playlist = await getPlaylistById(id);
         if (!playlist) throw new SubsonicApiError(SubsonicErrors.notFound);
@@ -417,7 +463,7 @@ const handlers: Record<string, Handler> = {
 
     deletePlaylist: async (_event, query, user) => {
         const id = requireParam(query, "id");
-        if (isReplayPlaylistId(id)) throw new SubsonicApiError(SubsonicErrors.notAuthorized);
+        if (isReplayPlaylistId(id) || isFeaturedPlaylistId(id)) throw new SubsonicApiError(SubsonicErrors.notAuthorized);
 
         const playlist = await getPlaylistById(id);
         if (!playlist) throw new SubsonicApiError(SubsonicErrors.notFound);

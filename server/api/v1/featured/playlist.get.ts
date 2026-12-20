@@ -1,0 +1,59 @@
+import { getFeaturedPlaylist, FEATURED_PLAYLIST_ID } from "~~/server/core/featured";
+import { paginated, paginationQueryParams, parsePagination } from "~~/server/utils/pagination";
+
+defineRouteMeta({
+    openAPI: {
+        description: "The Featured Tracks playlist: every track ever featured, newest feature first, each once (a track featured again moves to the top). Read-only by design - it is not a row in the playlists table, so no playlist endpoint (and no admin) can rename, reorder, add to, empty or delete it. Every entry can be played by any logged-in account.",
+        tags: ["featured"],
+        operationId: "getFeaturedPlaylist",
+        parameters: [...paginationQueryParams],
+        responses: {
+            "200": {
+                description: "",
+                content: {
+                    "application/json": {
+                        schema: {
+                            type: "object",
+                            required: ["id", "items", "page", "limit", "total", "hasMore"],
+                            properties: {
+                                id: { type: "string", example: FEATURED_PLAYLIST_ID, description: "Virtual identifier" },
+                                items: { type: "array", items: { $ref: "#/components/schemas/FeaturedEntry" } },
+                                page: { type: "integer" },
+                                limit: { type: "integer" },
+                                total: { type: "integer" },
+                                hasMore: { type: "boolean" }
+                            }
+                        }
+                    }
+                }
+            },
+            "401": { description: "Not authenticated", content: { "application/json": { schema: { $ref: "#/components/schemas/NuxtError" } } } }
+        },
+        $global: {
+            components: {
+                schemas: {
+                    FeaturedEntry: {
+                        type: "object",
+                        required: ["position", "featuredId", "featuredAt", "title", "media", "inLibrary"],
+                        properties: {
+                            position: { type: "integer", description: "0-based, newest feature first" },
+                            featuredId: { type: "string" },
+                            featuredAt: { type: "integer", format: "int64" },
+                            title: { type: "string", description: "The title it was featured with" },
+                            suggestedBy: { $ref: "#/components/schemas/FeaturedSuggester", nullable: true },
+                            media: { $ref: "#/components/schemas/MediaRow" },
+                            inLibrary: { type: "boolean", description: "This very track is in the caller's library" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+});
+
+export default defineEventHandler(async (event) => {
+    const { sub: userId } = await requireAuthToken(event);
+    const pagination = parsePagination(event, 100);
+    const { entries, total } = await getFeaturedPlaylist(userId, pagination.limit, pagination.offset);
+    return { id: FEATURED_PLAYLIST_ID, ...paginated(entries, total, pagination) };
+});

@@ -3,7 +3,7 @@
 // Two scopes share one table (`webhooks`, db.ts):
 //   * local  - userId set: one user's own webhooks, editable by that user whatever their permissions, receiving
 //              only notifications aimed at that user (server/core/notifications.ts decides who that is);
-//   * global - userId NULL: the instance's own, editable under MANAGE_WEBHOOKS, receiving every request event.
+//   * global - userId NULL: the instance's own, editable under MANAGE_WEBHOOKS, receiving every request event and every featured track.
 //
 // SECURITY: any account can make this server POST to a URL of its choosing, which is a textbook SSRF primitive.
 // Three layers keep it pointed at the internet rather than at the LAN / cloud metadata / localhost admin ports:
@@ -394,6 +394,7 @@ const EVENT_COLORS: Record<NotificationMessage["event"], number> = {
     "request.completed": 0x57f287,
     "request.failed": 0xed4245,
     "release.out": 0xfee75c,
+    "featured.created": 0xeb459e,
     "test": 0x5865f2
 };
 
@@ -404,6 +405,7 @@ const NTFY_TAGS: Record<NotificationMessage["event"], string[]> = {
     "request.completed": ["musical_note", "tada"],
     "request.failed": ["x"],
     "release.out": ["calendar", "musical_note"],
+    "featured.created": ["star", "musical_note"],
     "test": ["bell"]
 };
 

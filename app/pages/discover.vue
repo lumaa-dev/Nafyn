@@ -1,9 +1,21 @@
 <template>
-  <div class="discover">
+  <div class="discover" :class="{ 'bulk-page': featuredState?.canFeature }">
     <div class="discover-head">
       <h1>{{ $t('discover.title') }}</h1>
       <p v-if="data?.refreshing" class="discover-note" role="status">{{ $t('discover.building') }}</p>
     </div>
+
+    <!-- the featured track: one at a time, everyone's, shown whether personalization is on or off -->
+    <FeaturedBanner v-if="featuredState?.current" :featured="featuredState.current" @play="playFeatured" />
+
+    <!-- playlists Nafyn keeps for everyone or for you, outside the ranked shelves: Featured Tracks, Your Music Year -->
+    <ReleaseGrid v-if="highlights.length > 0" :title="$t('discover.shelf.highlights')">
+      <NuxtLink v-for="card in highlights" :key="card.key" :to="card.href" class="rgrid-card fy-card">
+        <MixCover :covers="card.covers" :label="card.title" />
+        <p class="title">{{ card.title }}</p>
+        <p class="subtitle">{{ card.subtitle }}</p>
+      </NuxtLink>
+    </ReleaseGrid>
 
     <template v-if="data && data.shelves.length > 0">
       <!-- DESIGN.md "Category grids": one titled, sideways-scrolling grid per shelf, in the order the page was ranked -->
@@ -19,8 +31,8 @@
           <MixCover v-if="card.item.kind === 'mix'" :covers="card.item.covers ?? []" :label="cardTitle(card)" />
           <CoverImage v-else :src="cardCover(card.item)" />
           <p class="title">{{ cardTitle(card) }}</p>
-          <p class="subtitle" v-if="card.item.subtitle">{{ card.item.subtitle }}</p>
-          <p class="why" v-if="explanation(card.explanation)">{{ explanation(card.explanation) }}</p>
+          <p v-if="card.item.subtitle" class="subtitle">{{ card.item.subtitle }}</p>
+          <p v-if="explanation(card.explanation)" class="why">{{ explanation(card.explanation) }}</p>
         </NuxtLink>
       </ReleaseGrid>
     </template>
@@ -33,6 +45,14 @@
     <p v-else-if="statusOf(error) === 404" class="discover-note">{{ $t('discover.unavailable') }}</p>
     <LoadError v-else-if="error" :error="error" />
     <p v-else-if="data" class="discover-note">{{ data.refreshing ? $t('discover.buildingFirst') : $t('discover.empty') }}</p>
+
+    <!-- DESIGN.md "Toolbars": a web toolbar action sits at the bottom right corner of the view -->
+    <div v-if="featuredState?.canFeature" class="bulkbar" :class="{ lifted: !!currentTrack }">
+      <div class="bulk-inner">
+        <button type="button" class="over" @click="featureOpen = true">{{ $t('featured.create.open') }}</button>
+      </div>
+    </div>
+    <FeatureTrackModal v-if="featuredState?.canFeature" v-model="featureOpen" @created="onFeatured" />
   </div>
 </template>
 
@@ -40,10 +60,14 @@
 import type { MixLabel } from '~~/server/utils/recommender/mixes/types';
 import type { MediaRow, AlbumRow } from '~~/server/core/library';
 import { useAuthToken } from '~/composables/useAuthToken';
-import { coverArtUrl, noCoverImage } from '~/composables/useCover';
+import { coverArtUrl, coverSrc, noCoverImage } from '~/composables/useCover';
 import { menuAnchor } from '~/composables/useMediaMenu';
 import { noteCardOpened } from '~/composables/useRecFeedback';
 import { type RecExplanation, useRecLabels } from '~/composables/useRecLabels';
+import type { FeaturedEntry, FeaturedTrack } from '~~/server/core/featured';
+import type { ReplayMix } from '~/composables/useInsights';
+import FeaturedBanner from '~/components/FeaturedBanner.vue';
+import FeatureTrackModal from '~/components/FeatureTrackModal.vue';
 
 interface CardItem {
   kind: "mix" | "suggestion" | "album" | "playlist" | "track",
@@ -74,6 +98,94 @@ const { data, error } = await useAsyncData<HomeResponse | null>("discover", () =
     query: { device: "web", tz: -new Date().getTimezoneOffset() }
   });
 }, { server: false, getCachedData: () => undefined });
+
+// ------------------------------------------------------------------------------------------- featured
+
+interface FeaturedState { current: FeaturedTrack | null, canFeature: boolean }
+interface FeaturedPlaylistPage { id: string, items: FeaturedEntry[], total: number }
+type ReplayIndex = ReplayMix & { archive: { year: number, id: string, trackCount: number }[] };
+
+const { currentTrack, play } = useUnity();
+const featureOpen = ref(false);
+const authHeaders = () => ({ Authorization: token ?? "" });
+
+// none of these depend on personalization: a 403/404 from /recommendations/home leaves them on the page
+const { data: featuredState, refresh: refreshFeatured } = await useAsyncData<FeaturedState | null>("discover-featured", () => {
+  if (!token) return Promise.resolve(null);
+  return $fetch<FeaturedState>("/api/v1/featured", { headers: authHeaders() });
+}, { server: false, getCachedData: () => undefined });
+
+const { data: featuredPlaylist, refresh: refreshFeaturedPlaylist } = await useAsyncData<FeaturedPlaylistPage | null>("discover-featured-playlist", () => {
+  if (!token) return Promise.resolve(null);
+  return $fetch<FeaturedPlaylistPage>("/api/v1/featured/playlist", { headers: authHeaders(), query: { limit: 200 } }).catch(() => null);
+}, { server: false, getCachedData: () => undefined });
+
+// "Your Music Year" mixes: only shown once they hold something (an empty mix is no shortcut)
+const { data: replay } = await useAsyncData<ReplayIndex | null>("discover-replay", () => {
+  if (!token) return Promise.resolve(null);
+  return $fetch<ReplayIndex>("/api/v1/insights/replay", { headers: authHeaders() }).catch(() => null);
+}, { server: false, getCachedData: () => undefined });
+
+const allTimeCovers = ref<string[]>([]);
+watch(replay, async (mix) => {
+  if (!mix?.archive.some((a) => a.year === 0 && a.trackCount > 0)) return;
+  const allTime = await $fetch<ReplayMix>("/api/v1/insights/replay/all-time", { headers: authHeaders() }).catch(() => null);
+  allTimeCovers.value = (allTime?.entries ?? []).filter((e) => e.cover).slice(0, 4).map((e) => e.cover!);
+}, { immediate: true });
+
+interface HighlightCard { key: string, href: string, title: string, subtitle: string, covers: string[] }
+
+const highlights = computed<HighlightCard[]>(() => {
+  const cards: HighlightCard[] = [];
+  const featured = featuredPlaylist.value;
+  if (featured && featured.total > 0) {
+    cards.push({
+      key: "featured",
+      href: "/featured",
+      title: $t('featured.playlist.title'),
+      subtitle: $t('featured.playlist.count', { count: featured.total }),
+      covers: featured.items.slice(0, 4).map((e) => coverSrc(e.media, 250))
+    });
+  }
+  const mix = replay.value;
+  if (mix && mix.entries.length > 0) {
+    cards.push({
+      key: `replay-${mix.year}`,
+      href: "/insights/replay/current",
+      title: $t('insights.replay.yearTitle', { year: mix.year }),
+      subtitle: $t('insights.replay.kicker'),
+      covers: mix.entries.filter((e) => e.cover).slice(0, 4).map((e) => e.cover!)
+    });
+  }
+  const allTime = mix?.archive.find((a) => a.year === 0);
+  if (allTime && allTime.trackCount > 0) {
+    cards.push({
+      key: "replay-all-time",
+      href: "/insights/replay/all-time",
+      title: $t('insights.replay.allTime'),
+      subtitle: $t('insights.replay.kicker'),
+      covers: allTimeCovers.value
+    });
+  }
+  return cards;
+});
+
+// played from the Featured Tracks playlist (not a preview): the whole playlist is the queue, starting on it
+async function playFeatured() {
+  const current = featuredState.value?.current;
+  if (!current) return;
+  let entries = featuredPlaylist.value?.items ?? [];
+  if (!entries.some((e) => e.media.id === current.media.id)) {
+    await refreshFeaturedPlaylist();
+    entries = featuredPlaylist.value?.items ?? [];
+  }
+  const queue = entries.map((e) => e.media);
+  play(current.media, queue.length > 0 ? queue : [current.media]);
+}
+
+async function onFeatured() {
+  await Promise.all([refreshFeatured(), refreshFeaturedPlaylist()]);
+}
 
 function statusOf(e: unknown): number | undefined {
   return (e as { statusCode?: number } | null)?.statusCode;

@@ -9,6 +9,16 @@
       <p class="subsonic-note">{{ $t('settings.notifications.inbox.autoReadNote') }}</p>
     </section>
 
+    <!-- account-wide (the same on every device of the account), unlike "mark as read when opened" above -->
+    <section class="subsection">
+      <h2>{{ $t('settings.notifications.account.title') }}</h2>
+      <label class="switch-row">
+        <input type="checkbox" :checked="accountSettings.featured" :disabled="savingAccount" @change="setFeatured(($event.target as HTMLInputElement).checked)">
+        {{ $t('settings.notifications.account.featured') }}
+      </label>
+      <p class="subsonic-note">{{ $t('settings.notifications.account.featuredNote') }}</p>
+    </section>
+
     <section class="subsection">
       <h2>{{ $t('settings.notifications.webhooks.title') }}</h2>
       <p class="subsonic-note">{{ $t('settings.notifications.webhooks.intro') }}</p>
@@ -77,6 +87,32 @@ const busySubscriptionId = ref<string | null>(null);
 
 function headers() {
   return { Authorization: token.value ?? "" };
+}
+
+// account-wide notification preferences (GET/PATCH /api/v1/user/notification-settings): synced to every device
+const accountSettings = ref<{ featured: boolean }>({ featured: true });
+const savingAccount = ref(false);
+
+onMounted(async () => {
+  try {
+    accountSettings.value = await $fetch<{ featured: boolean }>("/api/v1/user/notification-settings", { headers: headers() });
+  } catch {
+    // the toggle keeps its default; changing it reports its own error
+  }
+});
+
+async function setFeatured(featured: boolean) {
+  const previous = accountSettings.value.featured;
+  accountSettings.value = { ...accountSettings.value, featured };
+  savingAccount.value = true;
+  try {
+    accountSettings.value = await $fetch<{ featured: boolean }>("/api/v1/user/notification-settings", { method: "PATCH", headers: headers(), body: { featured } });
+  } catch (e) {
+    accountSettings.value = { ...accountSettings.value, featured: previous };
+    useToast().sendError(t('settings.notifications.account.title'), e);
+  } finally {
+    savingAccount.value = false;
+  }
 }
 
 function toast(content: string, success: boolean = true) {

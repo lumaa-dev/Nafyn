@@ -48,6 +48,7 @@ import { deleteImportsForUser } from "./imports";
 import { deletePinsForUser } from "./pins";
 import { eraseRecommendationAccount } from "./recSettings";
 import { deleteInboxForUser, forgetInboxSender } from "./inbox";
+import { anonymizeFeaturedOf, deleteNotificationSettings } from "./featured";
 
 export interface ErasureReport {
     removed: boolean,
@@ -93,6 +94,7 @@ export async function eraseAccount(userId: string): Promise<ErasureReport> {
     await deleteAppearanceSettings(userId);
     await deletePlaybackSettings(userId);
     await deleteUnitySettings(userId);
+    await deleteNotificationSettings(userId);
     const releaseSubscriptions = await deleteReleaseSubscriptionsForUser(userId);
     // the ListenBrainz token (a credential for the user's ListenBrainz account) goes with the account
     await deleteListenBrainzAccount(userId);
@@ -129,6 +131,8 @@ export async function eraseAccount(userId: string): Promise<ErasureReport> {
 
     // 6. download requests stay as operational records of what this instance fetched, minus the requester
     const requestsAnonymized = await anonymizeRequestsOfUser(userId);
+    // featured tracks are everyone's (they can't be removed): they stay, no longer "suggested by" this account
+    await anonymizeFeaturedOf(userId);
 
     // 7. files outside the database
     await deleteAvatar(userId).catch(() => {});

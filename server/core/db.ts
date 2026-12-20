@@ -3,6 +3,7 @@ import mysql from "mysql2/promise";
 import { createInsightsTables, resolveTableOptions } from "./insightsSchema";
 import { runMigrations } from "./migrations";
 import { createInboxTables } from "./inbox";
+import { createFeaturedTables } from "./featured";
 import { createSearchTables } from "./searchStore";
 import { createRecommendationTables } from "./recSchema";
 
@@ -541,6 +542,7 @@ export async function initDatabases(): Promise<void> {
     await createRecommendationTables();
     await createSearchTables();
     await createInboxTables();
+    await createFeaturedTables();
     await runMigrations();
 }
 

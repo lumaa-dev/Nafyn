@@ -24,7 +24,7 @@ defineRouteMeta({
                             name: { type: "string" },
                             format: { type: "string", enum: ["discord", "slack", "ntfy", "gotify", "json"] },
                             urlPreview: { type: "string", description: "Scheme and host only - the full URL is a secret and is never returned" },
-                            events: { type: "array", nullable: true, items: { type: "string", enum: ["request.created", "request.accepted", "request.denied", "request.completed", "request.failed", "release.out"] }, description: "null = every event" },
+                            events: { type: "array", nullable: true, items: { type: "string", enum: ["request.created", "request.accepted", "request.denied", "request.completed", "request.failed", "release.out", "featured.created"] }, description: "null = every event" },
                             enabled: { type: "boolean" },
                             failureCount: { type: "integer", description: "Consecutive failed deliveries; the webhook is disabled at 10" },
                             lastError: { type: "string", nullable: true },

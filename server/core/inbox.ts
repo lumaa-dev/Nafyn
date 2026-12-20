@@ -17,7 +17,9 @@ import type { NotificationEvent } from "../entity/Notification";
 
 export const INBOX_RETENTION_DAYS = 180;
 
-export type InboxKind = NotificationEvent | "custom";
+/** `featured`: someone featured a track on Discover (core/featured.ts). It has no `link` (an app released before
+ * featured tracks decodes link types strictly): clients open Discover for that kind */
+export type InboxKind = NotificationEvent | "custom" | "featured";
 export const INBOX_LINK_TYPES = ["album", "track", "requests"] as const;
 export type InboxLinkType = typeof INBOX_LINK_TYPES[number];
 

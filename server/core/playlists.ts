@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { getLibrariesDb, withTransaction, sqlInt } from "./db";
 import type { MediaRow } from "./library";
 import { assertNotReplayPlaylist } from "./replayMix";
+import { assertNotFeaturedPlaylist } from "./featured";
 
 export type PlaylistSortMode = "manual" | "title" | "artist" | "addedBy" | "duration";
 
@@ -106,6 +107,7 @@ export async function countPlaylistsForUser(userId: string): Promise<number> {
 // in the seven route handlers means one implementation covers the REST API and the Subsonic layer at once.
 export async function updatePlaylist(id: string, patch: Partial<Pick<PlaylistRow, "title" | "description" | "privacy" | "image" | "sortMode">>): Promise<PlaylistRow | null> {
     assertNotReplayPlaylist(id);
+    assertNotFeaturedPlaylist(id);
     const existing = await getPlaylistById(id);
     if (!existing) return null;
 
@@ -125,6 +127,7 @@ export async function updatePlaylist(id: string, patch: Partial<Pick<PlaylistRow
 
 export async function deletePlaylist(id: string): Promise<void> {
     assertNotReplayPlaylist(id);
+    assertNotFeaturedPlaylist(id);
     const db = getLibrariesDb();
     await db.prepare(`DELETE FROM playlist_entries WHERE playlistId = ?`).run(id);
     await db.prepare(`DELETE FROM playlist_members WHERE playlistId = ?`).run(id);
@@ -148,6 +151,7 @@ export async function getMembers(playlistId: string): Promise<PlaylistMemberRow[
 
 export async function addMember(playlistId: string, userId: string): Promise<PlaylistMemberRow> {
     assertNotReplayPlaylist(playlistId);
+    assertNotFeaturedPlaylist(playlistId);
     const row: PlaylistMemberRow = {
         id: randomUUID(),
         playlistId,
@@ -165,6 +169,7 @@ export async function addMember(playlistId: string, userId: string): Promise<Pla
 
 export async function removeMember(playlistId: string, userId: string): Promise<boolean> {
     assertNotReplayPlaylist(playlistId);
+    assertNotFeaturedPlaylist(playlistId);
     const result = await getLibrariesDb().prepare(`DELETE FROM playlist_members WHERE playlistId = ? AND userId = ?`).run(playlistId, userId);
     return result.changes > 0;
 }
@@ -234,6 +239,7 @@ export async function getEntryById(entryId: string): Promise<PlaylistEntryRow | 
 // appends mediaIds to the end of the playlist in order, used for both single-track and full-album adds
 export async function addEntries(playlistId: string, mediaIds: string[], addedBy: string): Promise<PlaylistEntryRow[]> {
     assertNotReplayPlaylist(playlistId);
+    assertNotFeaturedPlaylist(playlistId);
     const db = getLibrariesDb();
     const { max } = await db.prepare(`SELECT MAX(position) AS max FROM playlist_entries WHERE playlistId = ?`).get(playlistId) as { max: number | null };
     let nextPosition = (max ?? -1) + 1;
@@ -271,6 +277,7 @@ export async function removeEntry(entryId: string): Promise<void> {
 // rewrites position 0..n for the given entry IDs, all of which must belong to playlistId
 export async function reorderEntries(playlistId: string, orderedEntryIds: string[]): Promise<void> {
     assertNotReplayPlaylist(playlistId);
+    assertNotFeaturedPlaylist(playlistId);
     const updateSql = `UPDATE playlist_entries SET position = ? WHERE id = ? AND playlistId = ?`;
 
     await withTransaction(async (conn) => {

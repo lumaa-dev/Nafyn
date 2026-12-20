@@ -16,6 +16,7 @@ import { listAllSessionsForUser } from "./sessions";
 import { listApiTokensForUser } from "./apiTokens";
 import { listPasskeysForUser } from "./passkeys";
 import { getAppearanceSettings } from "./appearanceSettings";
+import { getNotificationSettings, listFeaturedBy } from "./featured";
 import { getPlaybackSettings } from "./playbackSettings";
 import { getUnitySettings } from "./unitySettings";
 import { getInsightSettings } from "./insightsSettings";
@@ -57,11 +58,13 @@ export async function buildAccountExport(userId: string): Promise<Record<string,
         listPasskeysForUser(userId)
     ]);
 
-    const [appearance, playback, unity, insightSettings] = await Promise.all([
+    const [appearance, playback, unity, insightSettings, notificationSettings, featured] = await Promise.all([
         getAppearanceSettings(userId, user.permissions as unknown as number),
         getPlaybackSettings(userId),
         getUnitySettings(userId),
-        getInsightSettings(userId)
+        getInsightSettings(userId),
+        getNotificationSettings(userId),
+        listFeaturedBy(userId)
     ]);
 
     // library: the entry rows plus the metadata of the tracks they point at. filePath is included because
@@ -169,6 +172,7 @@ export async function buildAccountExport(userId: string): Promise<Record<string,
             appearance,
             playback,
             unity,
+            notifications: notificationSettings,
             listeningHistory: insightSettings,
             personalizedRecommendations: recommendationSettings
         },
@@ -187,6 +191,7 @@ export async function buildAccountExport(userId: string): Promise<Record<string,
         },
         requests,
         pins,
+        featuredTracks: featured,
         inbox,
         playlistImports,
         notifications: {

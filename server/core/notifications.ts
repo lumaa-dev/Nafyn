@@ -21,6 +21,7 @@ import { getUserDisplayName, listUserIdsWithPermission } from "./users";
 import type { DueSubscription } from "./releaseSubscriptions";
 import { sendGlobalWebhook, sendWebhookToUsers } from "../utils/webhook";
 import { addToInboxes, unreadCounts, type InboxInput } from "./inbox";
+import { listFeaturedRecipients } from "./featured";
 import {
     announceRequestActivityEnd,
     endReleaseActivity,
@@ -87,6 +88,71 @@ export async function sendCustomNotification(senderId: string, recipientIds: str
         }, undefined, perUser);
     });
     return ids.size;
+}
+
+/**
+ * Someone featured a track on Discover (core/featured.ts). Who hears about it:
+ *   * inbox + push: every account except its creator and whoever turned "Featured tracks" off (Settings ->
+ *     Notifications, per account). Opening it leads to Discover (kind `featured`, no link). A device's event
+ *     filter does not apply - the account-wide switch is the one that decides;
+ *   * webhooks (`featured.created`): the personal webhooks of those same accounts (so the switch silences them
+ *     too), and every global webhook - the instance's activity feed - whoever created it.
+ * Fire-and-forget.
+ *
+ * The push title is the creator's own text, sent as written (no loc key: it is in no language of ours). The body
+ * is localized: NAFYN_FEATURED_BODY, args [track title, artist, suggester].
+ */
+export function notifyFeaturedTrack(input: { featuredId: string, creatorId: string, title: string, trackTitle: string, artist: string, musicbrainzId: string | null, coverArt: string | null }): void {
+    fireAndForget("featured", async () => {
+        const recipients = await listFeaturedRecipients(input.creatorId);
+        const suggester = await getUserDisplayName(input.creatorId) ?? "Someone";
+        const body = `${input.trackTitle} by ${input.artist}`;
+        const args = [input.trackTitle, input.artist, suggester];
+
+        const message: NotificationMessage = {
+            event: "featured.created",
+            title: input.title,
+            body,
+            footer: `Suggested by ${suggester}`,
+            url: publicUrl("/discover"),
+            imageUrl: input.coverArt,
+            data: {
+                featuredId: input.featuredId,
+                title: input.title,
+                track: input.trackTitle,
+                artist: input.artist,
+                musicbrainzId: input.musicbrainzId,
+                suggestedBy: suggester
+            }
+        };
+
+        const perUser = recipients.length === 0 ? undefined : await recordInInboxes(recipients, {
+            kind: "featured",
+            title: input.title,
+            body: `${body} · Suggested by ${suggester}`,
+            titleKey: null,
+            bodyKey: "NAFYN_FEATURED_BODY",
+            args,
+            imageUrl: input.coverArt,
+            // no `link`: clients open Discover for kind `featured` (a new link type would break older apps' decoding)
+            link: null
+        });
+
+        await Promise.allSettled([
+            recipients.length === 0 ? Promise.resolve() : sendNotificationToUsers(recipients, "featured", {
+                title: input.title,
+                body: `${body} · Suggested by ${suggester}`,
+                locKey: "NAFYN_FEATURED_BODY",
+                locArgs: args,
+                threadId: "featured",
+                category: "NAFYN_FEATURED",
+                imageUrl: input.coverArt,
+                data: { event: "featured", featuredId: input.featuredId }
+            }, undefined, perUser),
+            sendWebhookToUsers(recipients, message),
+            sendGlobalWebhook(message)
+        ]);
+    });
 }
 
 function mediaPath(type: "album" | "track", musicbrainzId: string): string {

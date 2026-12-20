@@ -468,6 +468,11 @@
         "title": "Notifications screen",
         "autoRead": "Mark notifications as read when I open them",
         "autoReadNote": "Applies to this browser only."
+      },
+      "account": {
+        "title": "On all your devices",
+        "featured": "Featured tracks",
+        "featuredNote": "Be notified when someone features a track on Discover. This setting is saved to your account."
       }
     },
     "webhooks": {
@@ -769,6 +774,9 @@
       },
       "release": {
         "out": "Followed release is out"
+      },
+      "featured": {
+        "created": "New featured track"
       }
     },
     "eventsLabel": "Send these events",
@@ -886,7 +894,8 @@
       "suggestions": "Suggested for you",
       "jump_back_in": "Jump back in",
       "rediscover": "Rediscover",
-      "playlists": "Your playlists"
+      "playlists": "Your playlists",
+      "highlights": "Highlights"
     },
     "why": {
       "because_artist": "Because you listen to {subject}",
@@ -973,7 +982,38 @@
       "NAFYN_REQUEST_FAILED_TITLE": "Download failed",
       "NAFYN_REQUEST_FAILED_BODY": "{1} by {2} could not be downloaded",
       "NAFYN_RELEASE_OUT_TITLE": "Out now",
-      "NAFYN_RELEASE_OUT_BODY": "{0} by {1} is out now"
+      "NAFYN_RELEASE_OUT_BODY": "{0} by {1} is out now",
+      "NAFYN_FEATURED_BODY": "{0} by {1} · Suggested by {2}"
+    }
+  },
+  "featured": {
+    "label": "Featured track",
+    "suggestedBy": "Suggested by",
+    "deletedUser": "a former member",
+    "play": "Play {title}",
+    "create": {
+      "open": "Feature a track",
+      "title": "Feature a track",
+      "submit": "Feature",
+      "note": "The track you feature replaces the current one at the top of Discover for everyone, joins the Featured Tracks playlist and is sent as a notification. Featured tracks can't be removed afterwards.",
+      "titleLabel": "Title",
+      "titlePlaceholder": "Why should everyone listen to this?",
+      "trackLabel": "Track from your library",
+      "search": "Search your library",
+      "noTracks": "No track of your library matches.",
+      "loadError": "Your library could not be loaded.",
+      "addBanner": "Add a banner",
+      "changeBanner": "Change the banner",
+      "removeBanner": "Remove the banner",
+      "bannerHint": "Optional. At least 900 × 300 px, cropped to 3:1. Without one, the track's cover is shown blurred.",
+      "done": "Track featured",
+      "error": "The track could not be featured"
+    },
+    "playlist": {
+      "title": "Featured Tracks",
+      "count": "{count} tracks",
+      "readOnly": "Every track ever featured, newest first. Nobody can remove or reorder them.",
+      "empty": "Nothing has been featured yet."
     }
   }
 }

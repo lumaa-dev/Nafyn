@@ -468,6 +468,11 @@
         "title": "Écran des notifications",
         "autoRead": "Marquer les notifications comme lues à l’ouverture",
         "autoReadNote": "S’applique à ce navigateur uniquement."
+      },
+      "account": {
+        "title": "Sur tous vos appareils",
+        "featured": "Titres à la une",
+        "featuredNote": "Être prévenu quand quelqu'un met un titre à la une dans Découvrir. Ce réglage est enregistré sur votre compte."
       }
     },
     "webhooks": {
@@ -769,6 +774,9 @@
       },
       "release": {
         "out": "Une sortie suivie est disponible"
+      },
+      "featured": {
+        "created": "Nouveau titre à la une"
       }
     },
     "eventsLabel": "Envoyer ces événements",
@@ -886,7 +894,8 @@
       "suggestions": "Suggestions pour vous",
       "jump_back_in": "Reprendre",
       "rediscover": "Redécouvrir",
-      "playlists": "Vos playlists"
+      "playlists": "Vos playlists",
+      "highlights": "À la une"
     },
     "why": {
       "because_artist": "Parce que vous écoutez {subject}",
@@ -973,7 +982,38 @@
       "NAFYN_REQUEST_FAILED_TITLE": "Échec du téléchargement",
       "NAFYN_REQUEST_FAILED_BODY": "{1} de {2} n’a pas pu être téléchargé",
       "NAFYN_RELEASE_OUT_TITLE": "Disponible",
-      "NAFYN_RELEASE_OUT_BODY": "{0} de {1} est disponible"
+      "NAFYN_RELEASE_OUT_BODY": "{0} de {1} est disponible",
+      "NAFYN_FEATURED_BODY": "{0} de {1} · Suggéré par {2}"
+    }
+  },
+  "featured": {
+    "label": "Titre à la une",
+    "suggestedBy": "Suggéré par",
+    "deletedUser": "un ancien membre",
+    "play": "Lire {title}",
+    "create": {
+      "open": "Mettre un titre à la une",
+      "title": "Mettre un titre à la une",
+      "submit": "Mettre à la une",
+      "note": "Le titre choisi remplace l'actuel en haut de Découvrir pour tout le monde, rejoint la playlist Titres à la une et est envoyé en notification. Un titre mis à la une ne peut plus être retiré.",
+      "titleLabel": "Titre",
+      "titlePlaceholder": "Pourquoi tout le monde devrait l'écouter ?",
+      "trackLabel": "Titre de votre bibliothèque",
+      "search": "Rechercher dans votre bibliothèque",
+      "noTracks": "Aucun titre de votre bibliothèque ne correspond.",
+      "loadError": "Votre bibliothèque n'a pas pu être chargée.",
+      "addBanner": "Ajouter une bannière",
+      "changeBanner": "Changer la bannière",
+      "removeBanner": "Retirer la bannière",
+      "bannerHint": "Facultatif. Au moins 900 × 300 px, recadrée en 3:1. Sans bannière, la pochette du titre est affichée floutée.",
+      "done": "Titre mis à la une",
+      "error": "Le titre n'a pas pu être mis à la une"
+    },
+    "playlist": {
+      "title": "Titres à la une",
+      "count": "{count} titres",
+      "readOnly": "Tous les titres mis à la une, du plus récent au plus ancien. Personne ne peut les retirer ni les réordonner.",
+      "empty": "Aucun titre n'a encore été mis à la une."
     }
   }
 }

@@ -70,7 +70,9 @@ export function useNotifications() {
 }
 
 /** where a notification leads (album / track page, the requests list), or null when nowhere */
-export function notificationHref(n: Pick<InboxNotification, "link">): string | null {
+export function notificationHref(n: Pick<InboxNotification, "link" | "kind">): string | null {
+  // a featured track carries no link (older apps decode link types strictly): it leads to Discover
+  if (n.kind === "featured") return "/discover";
   if (!n.link) return null;
   if (n.link.type === "requests") return "/requests";
   if (!n.link.id) return null;

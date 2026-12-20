@@ -6,13 +6,53 @@
   },
   "entries": [
     {
-      "start": "2026-12-04",
-      "end": "2026-12-07",
-      "label": "December 4-7",
+      "start": "2026-12-19",
+      "end": "2026-12-19",
+      "label": "December 19",
       "commits": {
-        "nafyn": 8,
-        "ios": 1,
+        "nafyn": 1,
+        "ios": 2,
         "android": 1
+      },
+      "changes": [
+        {
+          "platform": "nafyn",
+          "text": "Shuffle no longer brings back songs you already heard from the same album, playlist or list. Each song is queued once, and it starts over when you have heard them all."
+        },
+        {
+          "platform": "ios",
+          "text": "Shuffle no longer brings back songs you already heard from the same album, playlist or list, even after you change the queue."
+        },
+        {
+          "platform": "ios",
+          "text": "\"Play Next\" now really plays the song next while shuffle is on."
+        },
+        {
+          "platform": "ios",
+          "text": "Opening Now Playing shows the cover right away instead of a grey square while the large one loads."
+        },
+        {
+          "platform": "ios",
+          "text": "Artist logos are shown in their own colours."
+        },
+        {
+          "platform": "android",
+          "text": "Shuffle no longer brings back songs you already heard from the same album, playlist or list, even after you change the queue."
+        },
+        {
+          "platform": "android",
+          "text": "\"Play Next\" now really plays the song next while shuffle is on."
+        }
+      ]
+    },
+    {
+      "start": "2026-12-07",
+      "end": "2026-12-07",
+      "label": "December 7",
+      "commits": {
+        "nafyn": 5,
+        "ios": 6,
+        "android": 2
       },
       "changes": [
         {
@@ -30,18 +70,6 @@
         {
           "platform": "nafyn",
           "text": "Jumping to another moment of a song on iPhone now lands exactly where you asked, instead of a few seconds off."
-        },
-        {
-          "platform": "nafyn",
-          "text": "The artist and album cards of the Highlight Reel now play a random song of that artist or album, not always the same one."
-        },
-        {
-          "platform": "nafyn",
-          "text": "Highlight Reel cards stay on screen longer, with slower transitions between them."
-        },
-        {
-          "platform": "nafyn",
-          "text": "The Highlight Reel is always written in Instrument Serif again, and says so plainly when it could not be made."
         },
         {
           "platform": "nafyn",
@@ -88,6 +116,14 @@
           "text": "Covers of tracks from the same album now all appear, instead of only the first one."
         },
         {
+          "platform": "ios",
+          "text": "Notifications you read on the web or another device are now removed from Notification Center too, and the app icon's count follows."
+        },
+        {
+          "platform": "ios",
+          "text": "Lists are now grouped in rounded sections, \"Select\" is a text button, and the swipe actions in Notifications are blue."
+        },
+        {
           "platform": "android",
           "text": "A bell in the Library toolbar opens your notifications, with the number of unread ones on it. Swipe a notification to read or unread it."
         },
@@ -102,6 +138,34 @@
         {
           "platform": "android",
           "text": "Covers of tracks from the same album now all appear, instead of only the first one."
+        },
+        {
+          "platform": "android",
+          "text": "Notifications you read on the web or another device are now removed from the notification shade too."
+        }
+      ]
+    },
+    {
+      "start": "2026-12-04",
+      "end": "2026-12-04",
+      "label": "December 4",
+      "commits": {
+        "nafyn": 5,
+        "ios": 0,
+        "android": 0
+      },
+      "changes": [
+        {
+          "platform": "nafyn",
+          "text": "The artist and album cards of the Highlight Reel now play a random song of that artist or album, not always the same one."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Highlight Reel cards stay on screen longer, with slower transitions between them."
+        },
+        {
+          "platform": "nafyn",
+          "text": "The Highlight Reel is always written in Instrument Serif again, and says so plainly when it could not be made."
         }
       ]
     }

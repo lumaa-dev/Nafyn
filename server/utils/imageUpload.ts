@@ -55,6 +55,11 @@ async function acquireCropSlot(): Promise<() => void> {
 }
 
 export async function squareCropImage(inputPath: string, outputPath: string, size: number, type: string): Promise<void> {
+    return cropImage(inputPath, outputPath, size, size, type);
+}
+
+// center-crops to exactly width x height (scaled to cover first), e.g. the wide banner of a featured track
+export async function cropImage(inputPath: string, outputPath: string, width: number, height: number, type: string): Promise<void> {
     const demuxer = DEMUXER_BY_TYPE[type];
     if (!demuxer) {
         return Promise.reject(createError({ statusCode: 400, statusMessage: "Image must be a PNG, JPEG or WebP image" }));
@@ -66,7 +71,7 @@ export async function squareCropImage(inputPath: string, outputPath: string, siz
             const command = ffmpeg(inputPath)
                 .inputFormat(demuxer)
                 .outputOptions(
-                    "-vf", `scale=${size}:${size}:force_original_aspect_ratio=increase,crop=${size}:${size}`,
+                    "-vf", `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height}`,
                     "-frames:v", "1"
                 );
             const timer = setTimeout(() => {

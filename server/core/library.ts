@@ -61,6 +61,10 @@ export interface AlbumRow {
     addedAt: number
 }
 
+// Not a user: the library entry a featured track gets (core/featured.ts), so its shared file outlives every real
+// owner's copy - a featured track can't be removed by anyone. Never listed as an owner, never revocable.
+export const FEATURED_LIBRARY_HOLDER = "featured";
+
 export interface LibraryEntry {
     id: string,
     userId: string,
@@ -81,7 +85,8 @@ export async function findLibraryEntry(userId: string, mediaId: string): Promise
 }
 
 // A track the user may *play*: their own library entry, or - when they don't own it - a copy owned by someone
-// else that sits in a playlist they can see (they own it, were invited to it, or it is public). A playlist
+// else that sits in a playlist they can see (they own it, were invited to it, or it is public), or a featured
+// track (core/featured.ts, the Featured Tracks playlist is everyone's). A playlist
 // entry references the shared `media` pool directly, so a collaborator can hold tracks they never downloaded;
 // without this, every such track 404s on stream/lyrics/cover for them. The returned entry's `userId` is the
 // *owner's* when the access came through a playlist - use it for the file, never to grant library rights.
@@ -91,13 +96,15 @@ export async function findPlayableEntry(userId: string, mediaId: string): Promis
 
     const row = await getLibrariesDb().prepare(`
         SELECT le.* FROM library_entries le
-        WHERE le.mediaId = :mediaId AND EXISTS (
+        WHERE le.mediaId = :mediaId AND (EXISTS (
             SELECT 1 FROM playlist_entries pe
             JOIN playlists p ON p.id = pe.playlistId
             LEFT JOIN playlist_members pm ON pm.playlistId = p.id AND pm.userId = :userId
             WHERE pe.mediaId = :mediaId
               AND (p.ownerId = :userId OR pm.id IS NOT NULL OR p.privacy = 'public')
-        )
+        ) OR EXISTS (
+            SELECT 1 FROM featured_tracks ft WHERE ft.mediaId = :mediaId
+        ))
         ORDER BY le.addedAt ASC
         LIMIT 1
     `).get({ mediaId, userId }) as LibraryEntry | undefined;
@@ -664,8 +671,9 @@ export async function getStorageByUser(): Promise<{ userId: string, bytes: numbe
         SELECT library_entries.userId AS userId, SUM(media.fileSize) AS bytes, COUNT(*) AS tracks
         FROM library_entries
         JOIN media ON media.id = library_entries.mediaId
+        WHERE library_entries.userId <> ?
         GROUP BY library_entries.userId
-    `).all() as { userId: string, bytes: string | number | null, tracks: string | number }[];
+    `).all(FEATURED_LIBRARY_HOLDER) as { userId: string, bytes: string | number | null, tracks: string | number }[];
     // see getTotalMediaSize: mysql2 returns SUM()/COUNT() as strings, cast before callers accumulate these
     return rows.map((row) => ({ userId: row.userId, bytes: Number(row.bytes ?? 0), tracks: Number(row.tracks) }));
 }
@@ -729,8 +737,8 @@ export async function getAllMediaWithOwners(limit?: number, offset?: number): Pr
     // only pull ownership for the media rows on this page, not the whole table
     const placeholders = media.map(() => "?").join(", ");
     const entries = await getLibrariesDb().prepare(`
-        SELECT userId, mediaId FROM library_entries WHERE mediaId IN (${placeholders})
-    `).all(...media.map((m) => m.id)) as { userId: string, mediaId: string }[];
+        SELECT userId, mediaId FROM library_entries WHERE mediaId IN (${placeholders}) AND userId <> ?
+    `).all(...media.map((m) => m.id), FEATURED_LIBRARY_HOLDER) as { userId: string, mediaId: string }[];
 
     const ownersByMedia = new Map<string, string[]>();
     for (const entry of entries) {
@@ -853,6 +861,8 @@ export async function deleteOrphanMediaRow(mediaId: string): Promise<void> {
 
 // revokes `userId`'s access to a song; once no user references it anymore, the shared file and media row are deleted too
 export async function deleteLibraryEntryForUser(userId: string, mediaId: string): Promise<{ removed: boolean, fileDeleted: boolean }> {
+    // the featured holder is not an account: what it keeps alive can't be removed (core/featured.ts)
+    if (userId === FEATURED_LIBRARY_HOLDER) return { removed: false, fileDeleted: false };
     const entry = await findLibraryEntry(userId, mediaId);
     if (!entry) return { removed: false, fileDeleted: false };
 
