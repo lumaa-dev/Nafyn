@@ -1,18 +1,18 @@
 {
   "baseCommits": {
-    "nafyn": "8c6a9a89503c6ae0a3ca273da9fcea5145632e57",
-    "ios": "cb5a377a553a32a1a834558b2a5e78cea7a63125",
-    "android": "c63471b51db4472e3e1190a4f2d729f99198ea16"
+    "nafyn": "ee2075401e7d97eb3d0aa6fa93c863452d0353a4",
+    "ios": "ea3c5a873856e8055651d325d7da69517360ac03",
+    "android": "ff1a0ac29253b32a08811580990e74f4211955dd"
   },
   "entries": [
     {
       "start": "2026-12-19",
-      "end": "2026-12-19",
-      "label": "December 19",
+      "end": "2026-12-20",
+      "label": "December 19-20",
       "commits": {
-        "nafyn": 1,
-        "ios": 2,
-        "android": 1
+        "nafyn": 2,
+        "ios": 3,
+        "android": 2
       },
       "changes": [
         {
@@ -42,6 +42,34 @@
         {
           "platform": "android",
           "text": "\"Play Next\" now really plays the song next while shuffle is on."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Featured tracks: someone with the right permission can feature a track from their library at the top of Discover, with a title and an optional banner. Everyone is told about it, and it can be played from the Featured Tracks playlist."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Discover also shows Featured Tracks and your Music Year mixes in a Highlights row."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Settings → Notifications has a new \"Featured tracks\" switch, saved to your account on every device."
+        },
+        {
+          "platform": "ios",
+          "text": "Featured tracks on Discover, with a banner, a play button and Request."
+        },
+        {
+          "platform": "ios",
+          "text": "Settings → Notifications has a \"Featured tracks\" switch, saved to your account."
+        },
+        {
+          "platform": "android",
+          "text": "Featured tracks on Discover, with a banner, a play button and Request."
+        },
+        {
+          "platform": "android",
+          "text": "Settings → Notifications has a \"Featured tracks\" switch, saved to your account."
         }
       ]
     },
