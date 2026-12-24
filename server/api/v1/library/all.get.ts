@@ -2,14 +2,29 @@
 import { getAllMediaWithOwners, countAllMedia } from "~~/server/core/library";
 import { listUsers, getPermissionsById } from "~~/server/core/users";
 import { hasPermission, Permission } from "~~/server/entity/Permission";
-import { parsePagination, paginated, paginationQueryParams } from "~~/server/utils/pagination";
+import { parsePagination, paginated } from "~~/server/utils/pagination";
 
 defineRouteMeta({
     openAPI: {
         description: "List every media row across every user's library, with owner usernames, paginated. Requires MANAGE_MUSIC",
         tags: ["library"],
         operationId: "getAllLibraryMedia",
-        parameters: paginationQueryParams,
+        parameters: [
+            {
+                name: "page",
+                in: "query",
+                required: false,
+                description: "1-indexed page number, defaults to 1",
+                schema: { type: "integer", minimum: 1, default: 1 }
+            },
+            {
+                name: "limit",
+                in: "query",
+                required: false,
+                description: "Items per page, defaults to 50, capped at 200",
+                schema: { type: "integer", minimum: 1, maximum: 200, default: 50 }
+            }
+        ],
         responses: {
             "200": {
                 description: "",

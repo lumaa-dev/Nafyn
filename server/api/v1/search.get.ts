@@ -1,6 +1,6 @@
 import { MusicBrainzError, withMusicBrainzContext } from "../../utils/musicbrainzRepository";
 import { getMusicBrainzRepository } from "../../utils/musicbrainz";
-import { DEFAULT_SEARCH_KIND, parseSearchKind, searchMusicBrainz } from "../../utils/musicbrainzSearch";
+import { parseSearchKind, searchMusicBrainz } from "../../utils/musicbrainzSearch";
 import { peekArtistImage } from "../../utils/artistImage";
 import { requireAuthToken } from "../../utils/requireAuth";
 import { consumeRateLimit } from "../../utils/rateLimit";
@@ -31,14 +31,14 @@ defineRouteMeta({
                 name: "filter",
                 in: "query",
                 required: false,
-                description: `The kind of result: a MusicBrainz release-group, artist or recording. Defaults to \`${DEFAULT_SEARCH_KIND}\`, also for an unknown value`,
-                schema: { type: "string", enum: ["album", "artist", "track"], default: DEFAULT_SEARCH_KIND }
+                description: "The kind of result: a MusicBrainz release-group, artist or recording. Defaults to `album`, also for an unknown value",
+                schema: { type: "string", enum: ["album", "artist", "track"], default: "album" }
             },
             {
                 name: "limit",
                 in: "query",
                 required: false,
-                description: `Max results, defaults to ${DEFAULT_LIMIT}, capped at ${MAX_LIMIT}`,
+                description: "Max results, defaults to 20, capped at 50",
                 schema: { type: "number" }
             },
             {
@@ -142,7 +142,11 @@ defineRouteMeta({
                             },
                             type: { type: "string", enum: ["album", "ep", "track"], nullable: true },
                             coverArt: { type: "string", nullable: true },
-                            imageColors: { type: "array", items: { type: "string" }, description: "Dominant colors extracted from `coverArt`, most-dominant first; only present on single-item lookups (getTrack/getTrackByIsrc)" },
+                            imageColors: {
+                                type: "array",
+                                items: { type: "string" },
+                                description: "Dominant colors extracted from `coverArt`, most-dominant first; only present on single-item lookups (getTrack/getTrackByIsrc)"
+                            },
                             textColor: { type: "string", description: "Black or white, whichever contrasts best (WCAG) against `imageColors[0]`; only present alongside `imageColors`" },
                             releaseDate: { type: "string", format: "date-time", nullable: true },
                             inLibrary: { type: "boolean", nullable: true },

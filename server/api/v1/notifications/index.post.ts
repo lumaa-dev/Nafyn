@@ -19,9 +19,9 @@ defineRouteMeta({
                         type: "object",
                         required: ["recipients", "title", "body"],
                         properties: {
-                            recipients: { type: "array", items: { type: "string" }, minItems: 1, maxItems: MAX_RECIPIENTS, description: "User IDs" },
-                            title: { type: "string", minLength: 1, maxLength: CUSTOM_NOTIFICATION_TITLE_MAX },
-                            body: { type: "string", minLength: 1, maxLength: CUSTOM_NOTIFICATION_BODY_MAX }
+                            recipients: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 500, description: "User IDs" },
+                            title: { type: "string", minLength: 1, maxLength: 80 },
+                            body: { type: "string", minLength: 1, maxLength: 500 }
                         }
                     }
                 }

@@ -1,5 +1,6 @@
 import { statfs } from "node:fs/promises";
 import { join } from "node:path";
+import { ensureDir } from "~~/server/utils/ensureDir";
 import { getTotalMediaSize, getStorageByUser } from "~~/server/core/library";
 import { listUsers, getPermissionsById } from "~~/server/core/users";
 import { hasPermission, Permission } from "~~/server/entity/Permission";
@@ -58,7 +59,10 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 401, statusMessage: "Unsufficient permissions" });
     }
 
-    const stats = await statfs(join(process.cwd(), "music"));
+    // a fresh install has no music folder until its first download
+    const music = join(process.cwd(), "music");
+    await ensureDir(music);
+    const stats = await statfs(music);
     const totalBytes = stats.blocks * stats.bsize;
     const freeBytes = stats.bavail * stats.bsize;
     const usedByNafynBytes = await getTotalMediaSize();

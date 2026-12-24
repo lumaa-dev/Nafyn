@@ -2,7 +2,6 @@
 // write yourself. The counterpart to POST /api/v1/request (which goes through Soulseek + MusicBrainz).
 import { requireAuthToken } from "~~/server/utils/requireAuth";
 import { importManualTrack, type ManualTrackInput } from "~~/server/core/manualImport";
-import { IMPORT_EXTENSIONS } from "~~/server/utils/audioImport";
 import { MAX_LYRICS_LENGTH, type LyricsFormat } from "~~/server/core/mediaLyrics";
 import { getPermissionsById } from "~~/server/core/users";
 import { hasPermission, Permission } from "~~/server/entity/Permission";
@@ -26,7 +25,7 @@ defineRouteMeta({
                         type: "object",
                         required: ["audio"],
                         properties: {
-                            audio: { type: "string", format: "binary", description: `Audio file (${IMPORT_EXTENSIONS.join(", ")})` },
+                            audio: { type: "string", format: "binary", description: "Audio file (.mp3, .flac, .ogg, .wav)" },
                             cover: { type: "string", format: "binary", description: "Cover image (PNG/JPEG/WebP)" },
                             metadata: { type: "string", description: "JSON object: title, artist, album, albumType, duration, trackNumber, releaseDate, label, lyrics" }
                         }

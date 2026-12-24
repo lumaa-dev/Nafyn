@@ -18,7 +18,7 @@ defineRouteMeta({
                         properties: {
                             decisionId: { type: "string" },
                             slot: { type: "integer", minimum: 0 },
-                            event: { type: "string", enum: [...EVENTS] },
+                            event: { type: "string", enum: ["open", "play", "preview", "request"] },
                             msPlayed: { type: "integer", minimum: 0 }
                         }
                     }
@@ -26,7 +26,20 @@ defineRouteMeta({
             }
         },
         responses: {
-            "200": { description: "", content: { "application/json": { schema: { type: "object", required: ["status"], properties: { status: { type: "string", enum: ["recorded", "closed"], description: "closed: the window is over, nothing was recorded" } } } } } },
+            "200": {
+                description: "",
+                content: {
+                    "application/json": {
+                        schema: {
+                            type: "object",
+                            required: ["status"],
+                            properties: {
+                                status: { type: "string", enum: ["recorded", "closed"], description: "closed: the window is over, nothing was recorded" }
+                            }
+                        }
+                    }
+                }
+            },
             "400": { description: "Invalid body", content: { "application/json": { schema: { $ref: "#/components/schemas/NuxtError" } } } },
             "401": { description: "Not authenticated", content: { "application/json": { schema: { $ref: "#/components/schemas/NuxtError" } } } },
             "404": { description: "No such decision for the caller", content: { "application/json": { schema: { $ref: "#/components/schemas/NuxtError" } } } }

@@ -1,18 +1,43 @@
 import { getPlaylistsForUser, countPlaylistsForUser } from "~~/server/core/playlists";
-import { parsePagination, paginated, paginationQueryParams, paginatedResponseSchema } from "~~/server/utils/pagination";
+import { parsePagination, paginated } from "~~/server/utils/pagination";
 
 defineRouteMeta({
     openAPI: {
         description: "List playlists owned by, or shared with, the requesting user, paginated",
         tags: ["playlist"],
         operationId: "getPlaylists",
-        parameters: paginationQueryParams,
+        parameters: [
+            {
+                name: "page",
+                in: "query",
+                required: false,
+                description: "1-indexed page number, defaults to 1",
+                schema: { type: "integer", minimum: 1, default: 1 }
+            },
+            {
+                name: "limit",
+                in: "query",
+                required: false,
+                description: "Items per page, defaults to 50, capped at 200",
+                schema: { type: "integer", minimum: 1, maximum: 200, default: 50 }
+            }
+        ],
         responses: {
             "200": {
                 description: "",
                 content: {
                     "application/json": {
-                        schema: paginatedResponseSchema("#/components/schemas/PlaylistRow")
+                        schema: {
+                            type: "object",
+                            required: ["items", "page", "limit", "total", "hasMore"],
+                            properties: {
+                                items: { type: "array", items: { $ref: "#/components/schemas/PlaylistRow" } },
+                                page: { type: "integer" },
+                                limit: { type: "integer" },
+                                total: { type: "integer", description: "Total number of items across every page" },
+                                hasMore: { type: "boolean", description: "Whether a further page exists" }
+                            }
+                        }
                     }
                 }
             },

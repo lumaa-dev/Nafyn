@@ -17,7 +17,9 @@ export interface Paginated<T> {
     hasMore: boolean
 }
 
-// reads `?page=&limit=` off the query string, clamped to sane bounds (page >= 1, 1 <= limit <= MAX_PAGE_LIMIT)
+// reads `?page=&limit=` off the query string, clamped to sane bounds (page >= 1, 1 <= limit <= MAX_PAGE_LIMIT).
+// `?offset=` (rows to skip) is read too when there is no `page`: released clients send it.
+// Route docs write these parameters and the response shape out in full: see tests/meta/routeDocs.test.ts.
 export function parsePagination(event: H3Event, defaultLimit: number = DEFAULT_PAGE_LIMIT): PaginationParams {
     const query = getQuery(event);
 
@@ -29,29 +31,14 @@ export function parsePagination(event: H3Event, defaultLimit: number = DEFAULT_P
     if (!Number.isFinite(limit) || limit < 1) limit = defaultLimit;
     limit = Math.min(Math.floor(limit), MAX_PAGE_LIMIT);
 
+    const skip = Math.floor(Number(query.offset));
+    if (query.page === undefined && Number.isFinite(skip) && skip > 0) {
+        return { page: Math.floor(skip / limit) + 1, limit, offset: skip };
+    }
+
     return { page, limit, offset: (page - 1) * limit };
 }
 
-export function paginated<T>(items: T[], total: number, { page, limit }: PaginationParams): Paginated<T> {
-    return { items, page, limit, total, hasMore: page * limit < total };
-}
-
-// shared OpenAPI fragments for endpoints using the above
-export const paginationQueryParams = [
-    { name: "page", in: "query", required: false, description: "1-indexed page number, defaults to 1", schema: { type: "integer", minimum: 1, default: 1 } },
-    { name: "limit", in: "query", required: false, description: `Items per page, defaults to ${DEFAULT_PAGE_LIMIT}, capped at ${MAX_PAGE_LIMIT}`, schema: { type: "integer", minimum: 1, maximum: MAX_PAGE_LIMIT, default: DEFAULT_PAGE_LIMIT } }
-];
-
-export function paginatedResponseSchema(itemsRef: string) {
-    return {
-        type: "object",
-        required: ["items", "page", "limit", "total", "hasMore"],
-        properties: {
-            items: { type: "array", items: { $ref: itemsRef } },
-            page: { type: "integer" },
-            limit: { type: "integer" },
-            total: { type: "integer", description: "Total number of items across every page" },
-            hasMore: { type: "boolean", description: "Whether a further page exists" }
-        }
-    };
+export function paginated<T>(items: T[], total: number, { page, limit, offset }: PaginationParams): Paginated<T> {
+    return { items, page, limit, total, hasMore: offset + limit < total };
 }

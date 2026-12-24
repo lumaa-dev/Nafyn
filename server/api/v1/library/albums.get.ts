@@ -1,19 +1,58 @@
 import { getAlbumsOfUser, countAlbumsOfUser } from "~~/server/core/library";
-import { parseLibraryListQuery, libraryListQueryParams } from "~~/server/utils/libraryListQuery";
-import { parsePagination, paginated, paginationQueryParams, paginatedResponseSchema } from "~~/server/utils/pagination";
+import { parseLibraryListQuery } from "~~/server/utils/libraryListQuery";
+import { parsePagination, paginated } from "~~/server/utils/pagination";
 
 defineRouteMeta({
     openAPI: {
         description: "List every album the requesting user owns at least one track from, aggregated from their library, paginated",
         tags: ["library"],
         operationId: "getLibraryAlbums",
-        parameters: [...paginationQueryParams, ...libraryListQueryParams],
+        parameters: [
+            {
+                name: "page",
+                in: "query",
+                required: false,
+                description: "1-indexed page number, defaults to 1",
+                schema: { type: "integer", minimum: 1, default: 1 }
+            },
+            {
+                name: "limit",
+                in: "query",
+                required: false,
+                description: "Items per page, defaults to 50, capped at 200",
+                schema: { type: "integer", minimum: 1, maximum: 200, default: 50 }
+            },
+            {
+                name: "q",
+                in: "query",
+                required: false,
+                description: "Search text: every word has to be found in the title, artist or album",
+                schema: { type: "string", maxLength: 100 }
+            },
+            {
+                name: "sort",
+                in: "query",
+                required: false,
+                description: "`added` (recently added, default), `title` (A-Z), `artist` (A-Z) or `released` (newest release first)",
+                schema: { type: "string", enum: ["added", "title", "artist", "released"], default: "added" }
+            }
+        ],
         responses: {
             "200": {
                 description: "",
                 content: {
                     "application/json": {
-                        schema: paginatedResponseSchema("#/components/schemas/AlbumRow")
+                        schema: {
+                            type: "object",
+                            required: ["items", "page", "limit", "total", "hasMore"],
+                            properties: {
+                                items: { type: "array", items: { $ref: "#/components/schemas/AlbumRow" } },
+                                page: { type: "integer" },
+                                limit: { type: "integer" },
+                                total: { type: "integer", description: "Total number of items across every page" },
+                                hasMore: { type: "boolean", description: "Whether a further page exists" }
+                            }
+                        }
                     }
                 }
             },

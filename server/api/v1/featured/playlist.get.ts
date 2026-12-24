@@ -1,12 +1,27 @@
 import { getFeaturedPlaylist, FEATURED_PLAYLIST_ID } from "~~/server/core/featured";
-import { paginated, paginationQueryParams, parsePagination } from "~~/server/utils/pagination";
+import { paginated, parsePagination } from "~~/server/utils/pagination";
 
 defineRouteMeta({
     openAPI: {
         description: "The Featured Tracks playlist: every track ever featured, newest feature first, each once (a track featured again moves to the top). Read-only by design - it is not a row in the playlists table, so no playlist endpoint (and no admin) can rename, reorder, add to, empty or delete it. Every entry can be played by any logged-in account.",
         tags: ["featured"],
         operationId: "getFeaturedPlaylist",
-        parameters: [...paginationQueryParams],
+        parameters: [
+            {
+                name: "page",
+                in: "query",
+                required: false,
+                description: "1-indexed page number, defaults to 1",
+                schema: { type: "integer", minimum: 1, default: 1 }
+            },
+            {
+                name: "limit",
+                in: "query",
+                required: false,
+                description: "Items per page, defaults to 50, capped at 200",
+                schema: { type: "integer", minimum: 1, maximum: 200, default: 50 }
+            }
+        ],
         responses: {
             "200": {
                 description: "",
@@ -16,7 +31,7 @@ defineRouteMeta({
                             type: "object",
                             required: ["id", "items", "page", "limit", "total", "hasMore"],
                             properties: {
-                                id: { type: "string", example: FEATURED_PLAYLIST_ID, description: "Virtual identifier" },
+                                id: { type: "string", example: "featured", description: "Virtual identifier" },
                                 items: { type: "array", items: { $ref: "#/components/schemas/FeaturedEntry" } },
                                 page: { type: "integer" },
                                 limit: { type: "integer" },

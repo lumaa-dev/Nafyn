@@ -1,16 +1,45 @@
 import { countSubscriptions, listSubscriptions } from "~~/server/core/releaseSubscriptions";
-import { paginated, paginatedResponseSchema, paginationQueryParams, parsePagination } from "~~/server/utils/pagination";
+import { paginated, parsePagination } from "~~/server/utils/pagination";
 
 defineRouteMeta({
     openAPI: {
         description: "List the unreleased albums/tracks the currently authenticated user follows, upcoming first. Delivered ones stay listed (with `notifiedAt` set) for 30 days",
         tags: ["subscriptions"],
         operationId: "listReleaseSubscriptions",
-        parameters: paginationQueryParams,
+        parameters: [
+            {
+                name: "page",
+                in: "query",
+                required: false,
+                description: "1-indexed page number, defaults to 1",
+                schema: { type: "integer", minimum: 1, default: 1 }
+            },
+            {
+                name: "limit",
+                in: "query",
+                required: false,
+                description: "Items per page, defaults to 50, capped at 200",
+                schema: { type: "integer", minimum: 1, maximum: 200, default: 50 }
+            }
+        ],
         responses: {
             "200": {
                 description: "",
-                content: { "application/json": { schema: paginatedResponseSchema("#/components/schemas/ReleaseSubscription") } }
+                content: {
+                    "application/json": {
+                        schema: {
+                            type: "object",
+                            required: ["items", "page", "limit", "total", "hasMore"],
+                            properties: {
+                                items: { type: "array", items: { $ref: "#/components/schemas/ReleaseSubscription" } },
+                                page: { type: "integer" },
+                                limit: { type: "integer" },
+                                total: { type: "integer", description: "Total number of items across every page" },
+                                hasMore: { type: "boolean", description: "Whether a further page exists" }
+                            }
+                        }
+                    }
+                }
             },
             "401": { description: "Not authenticated", content: { "application/json": { schema: { $ref: "#/components/schemas/NuxtError" } } } }
         },

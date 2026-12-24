@@ -16,7 +16,7 @@ defineRouteMeta({
                     schema: {
                         type: "object",
                         properties: {
-                            name: { type: "string", nullable: true, description: `Optional label (e.g. the client app's name), up to ${MAX_NAME_LENGTH} characters` }
+                            name: { type: "string", nullable: true, description: "Optional label (e.g. the client app's name), up to 100 characters" }
                         }
                     }
                 }

@@ -17,7 +17,7 @@ defineRouteMeta({
                         required: ["response"],
                         properties: {
                             response: { type: "object", description: "RegistrationResponseJSON from @simplewebauthn/browser's startRegistration()" },
-                            label: { type: "string", nullable: true, description: `Optional label (e.g. "iPhone"), up to ${MAX_LABEL_LENGTH} characters` }
+                            label: { type: "string", nullable: true, description: 'Optional label (e.g. "iPhone"), up to 100 characters' }
                         }
                     }
                 }

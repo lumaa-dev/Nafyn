@@ -3,7 +3,7 @@ import {
     getTopEntitiesForBucket, countEntitiesForBucket, getTopEntitiesForRange,
     getAllTimeTop, countAllTime
 } from "~~/server/core/insightsQuery";
-import { parsePagination, paginated, paginationQueryParams, paginatedResponseSchema } from "~~/server/utils/pagination";
+import { parsePagination, paginated } from "~~/server/utils/pagination";
 import {
     isEntityType, isPeriodKind, parseIsoWeek, parseMonth, parseYear,
     isoWeekBounds, localIsoWeek, localParts,
@@ -16,15 +16,44 @@ defineRouteMeta({
         tags: ["insights"],
         operationId: "getTopEntities",
         parameters: [
-            { name: "type", in: "query", required: true, description: "Entity to rank", schema: { type: "string", enum: [...ENTITY_TYPES] } },
-            { name: "period", in: "query", required: true, description: "Time window", schema: { type: "string", enum: [...PERIOD_KINDS] } },
+            { name: "type", in: "query", required: true, description: "Entity to rank", schema: { type: "string", enum: ["track", "album", "artist", "playlist"] } },
+            { name: "period", in: "query", required: true, description: "Time window", schema: { type: "string", enum: ["week", "month", "year", "all"] } },
             { name: "week", in: "query", required: false, description: "`YYYY-Www`, when period is `week`. Defaults to the current week.", schema: { type: "string" } },
             { name: "month", in: "query", required: false, description: "`YYYY-MM`, when period is `month`. Defaults to the current month.", schema: { type: "string" } },
             { name: "year", in: "query", required: false, description: "Four-digit year, when period is `year`. Defaults to the current year.", schema: { type: "integer" } },
-            ...paginationQueryParams
+            {
+                name: "page",
+                in: "query",
+                required: false,
+                description: "1-indexed page number, defaults to 1",
+                schema: { type: "integer", minimum: 1, default: 1 }
+            }, {
+                name: "limit",
+                in: "query",
+                required: false,
+                description: "Items per page, defaults to 50, capped at 200",
+                schema: { type: "integer", minimum: 1, maximum: 200, default: 50 }
+            }
         ],
         responses: {
-            "200": { description: "", content: { "application/json": { schema: paginatedResponseSchema("#/components/schemas/RankedEntity") } } },
+            "200": {
+                description: "",
+                content: {
+                    "application/json": {
+                        schema: {
+                            type: "object",
+                            required: ["items", "page", "limit", "total", "hasMore"],
+                            properties: {
+                                items: { type: "array", items: { $ref: "#/components/schemas/RankedEntity" } },
+                                page: { type: "integer" },
+                                limit: { type: "integer" },
+                                total: { type: "integer", description: "Total number of items across every page" },
+                                hasMore: { type: "boolean", description: "Whether a further page exists" }
+                            }
+                        }
+                    }
+                }
+            },
             "400": { description: "Unknown `type` or `period`, or a malformed period value", content: { "application/json": { schema: { $ref: "#/components/schemas/NuxtError" } } } },
             "401": { description: "Not authenticated", content: { "application/json": { schema: { $ref: "#/components/schemas/NuxtError" } } } }
         }

@@ -10,7 +10,13 @@ defineRouteMeta({
         tags: ["insights"],
         operationId: "compareInsightsYears",
         parameters: [
-            { name: "years", in: "query", required: false, description: `Comma-separated four-digit years, at most ${MAX_YEARS}. Defaults to the ${MAX_YEARS} most recent years with data.`, schema: { type: "string", example: "2024,2025,2026" } }
+            {
+                name: "years",
+                in: "query",
+                required: false,
+                description: "Comma-separated four-digit years, at most 5. Defaults to the 5 most recent years with data.",
+                schema: { type: "string", example: "2024,2025,2026" }
+            }
         ],
         responses: {
             "200": {

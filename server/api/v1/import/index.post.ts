@@ -4,7 +4,7 @@ import { hasPermission, Permission } from "~~/server/entity/Permission";
 
 defineRouteMeta({
     openAPI: {
-        description: `Import a playlist or a collection from another service: every track (ISRC when known, plus title, artist and length) is resolved to a MusicBrainz recording, every album (title, artist, barcode when known - a Discogs collection) to a release-group, and requested, in the background, with the same checks as POST /api/v1/request - what is already in the caller's library or already requested is reported as such, not requested again. Returns at once; poll GET /api/v1/import/{id} for progress. Tracks need REQUEST_TRACKS, albums REQUEST_ALBUMS. At most ${MAX_IMPORT_TRACKS} items (tracks + albums), one running import per user.`,
+        description: "Import a playlist or a collection from another service: every track (ISRC when known, plus title, artist and length) is resolved to a MusicBrainz recording, every album (title, artist, barcode when known - a Discogs collection) to a release-group, and requested, in the background, with the same checks as POST /api/v1/request - what is already in the caller's library or already requested is reported as such, not requested again. Returns at once; poll GET /api/v1/import/{id} for progress. Tracks need REQUEST_TRACKS, albums REQUEST_ALBUMS. At most 1000 items (tracks + albums), one running import per user.",
         tags: ["import"],
         operationId: "createImport",
         requestBody: {
@@ -18,7 +18,7 @@ defineRouteMeta({
                             name: { type: "string", description: "The playlist's name (informational)" },
                             tracks: {
                                 type: "array",
-                                maxItems: MAX_IMPORT_TRACKS,
+                                maxItems: 1000,
                                 items: {
                                     type: "object",
                                     required: ["title", "artist"],
@@ -33,7 +33,7 @@ defineRouteMeta({
                             },
                             albums: {
                                 type: "array",
-                                maxItems: MAX_IMPORT_TRACKS,
+                                maxItems: 1000,
                                 items: {
                                     type: "object",
                                     required: ["title", "artist"],
@@ -72,7 +72,15 @@ defineRouteMeta({
                             counts: {
                                 type: "object",
                                 description: "Tracks per item status",
-                                properties: Object.fromEntries(["pending", "requested", "owned", "already-requested", "not-found", "unreleased", "error"].map((status) => [status, { type: "integer" }]))
+                                properties: {
+                                    pending: { type: "integer" },
+                                    requested: { type: "integer" },
+                                    owned: { type: "integer" },
+                                    "already-requested": { type: "integer" },
+                                    "not-found": { type: "integer" },
+                                    unreleased: { type: "integer" },
+                                    error: { type: "integer" }
+                                }
                             },
                             createdAt: { type: "integer", description: "Unix seconds" },
                             updatedAt: { type: "integer", description: "Unix seconds" }

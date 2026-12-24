@@ -15,7 +15,7 @@ defineRouteMeta({
                     schema: {
                         type: "object",
                         properties: {
-                            ids: { type: "array", items: { type: "string" }, maxItems: MAX_IDS },
+                            ids: { type: "array", items: { type: "string" }, maxItems: 500 },
                             all: { type: "boolean" },
                             upTo: { type: "number", description: "Unix timestamp (milliseconds), with `all`" },
                             read: { type: "boolean", default: true, description: "false marks them unread" }

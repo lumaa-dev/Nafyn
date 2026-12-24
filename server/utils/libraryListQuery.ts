@@ -13,8 +13,3 @@ export function parseLibraryListQuery(event: H3Event): LibraryListOptions {
     const text = typeof query.q === "string" ? query.q.trim() : "";
     return { query: text || undefined, sort: isLibrarySort(sort) ? sort : undefined };
 }
-
-export const libraryListQueryParams = [
-    { name: "q", in: "query", required: false, description: "Search text: every word has to be found in the title, artist or album", schema: { type: "string", maxLength: 100 } },
-    { name: "sort", in: "query", required: false, description: "`added` (recently added, default), `title` (A-Z), `artist` (A-Z) or `released` (newest release first)", schema: { type: "string", enum: [...LIBRARY_SORTS], default: "added" } }
-];

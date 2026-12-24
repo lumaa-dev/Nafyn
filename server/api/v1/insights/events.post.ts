@@ -2,7 +2,7 @@ import { isScrobbling, scrobblePlays } from "~~/server/core/listenbrainzAccounts
 // batch ingestion for play events - the one write path into the append-only store.
 import { insertPlayEvents } from "~~/server/core/playEvents";
 import { isHistoryEnabled } from "~~/server/core/insightsSettings";
-import { parsePlayEventBatch, MAX_BATCH_SIZE } from "~~/server/utils/insightsValidate";
+import { parsePlayEventBatch } from "~~/server/utils/insightsValidate";
 import { requireAuthTokenAllowQuery } from "~~/server/utils/requireAuth";
 import { consumeRateLimit } from "~~/server/utils/rateLimit";
 
@@ -34,7 +34,7 @@ defineRouteMeta({
                         properties: {
                             events: {
                                 type: "array",
-                                maxItems: MAX_BATCH_SIZE,
+                                maxItems: 50,
                                 items: { $ref: "#/components/schemas/PlayEventInput" }
                             }
                         }
@@ -73,7 +73,12 @@ defineRouteMeta({
                         properties: {
                             event_id: { type: "string", format: "uuid", description: "Client-minted UUID; the idempotency key for this play" },
                             track_id: { type: "string", format: "uuid", description: "Nafyn media ID" },
-                            playlist_id: { type: "string", format: "uuid", nullable: true, description: "Set only when the play started from a playlist the user can access; otherwise stored as null" },
+                            playlist_id: {
+                                type: "string",
+                                format: "uuid",
+                                nullable: true,
+                                description: "Set only when the play started from a playlist the user can access; otherwise stored as null"
+                            },
                             started_at: { type: "integer", format: "int64", description: "Epoch milliseconds. Rejected if more than 7 days in the past or 5 minutes in the future" },
                             duration_ms: { type: "integer", description: "Wall-clock milliseconds actually played, excluding paused time. Clamped to [0, 86400000]" },
                             completed: { type: "boolean", description: "Playback reached the end of the file" },

@@ -12,7 +12,13 @@ defineRouteMeta({
         tags: ["insights"],
         operationId: "getHourlyInsights",
         parameters: [
-            { name: "period", in: "query", required: false, description: "Time window; `all` covers every year with data. Defaults to `year`.", schema: { type: "string", enum: [...PERIOD_KINDS] } },
+            {
+                name: "period",
+                in: "query",
+                required: false,
+                description: "Time window; `all` covers every year with data. Defaults to `year`.",
+                schema: { type: "string", enum: ["week", "month", "year", "all"] }
+            },
             { name: "week", in: "query", required: false, schema: { type: "string" } },
             { name: "month", in: "query", required: false, schema: { type: "string" } },
             { name: "year", in: "query", required: false, schema: { type: "integer" } }

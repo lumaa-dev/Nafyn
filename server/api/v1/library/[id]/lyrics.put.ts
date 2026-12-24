@@ -23,7 +23,7 @@ defineRouteMeta({
                         type: "object",
                         required: ["content"],
                         properties: {
-                            content: { type: "string", description: `Lyrics text, max ${MAX_LYRICS_LENGTH} characters` },
+                            content: { type: "string", description: "Lyrics text, max 40000 characters" },
                             format: { type: "string", enum: ["plain", "lrc"], default: "plain" }
                         }
                     }

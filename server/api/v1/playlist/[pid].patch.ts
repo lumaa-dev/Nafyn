@@ -26,7 +26,7 @@ defineRouteMeta({
                             title: { type: "string", description: "1-100 characters. Owner only" },
                             description: { type: "string", nullable: true, description: "Owner only" },
                             privacy: { type: "string", enum: ["public", "private"], description: "Owner only" },
-                            sortMode: { type: "string", enum: SORT_MODES, description: "Owner or any invited member" }
+                            sortMode: { type: "string", enum: ["manual", "title", "artist", "addedBy", "duration"], description: "Owner or any invited member" }
                         }
                     }
                 }

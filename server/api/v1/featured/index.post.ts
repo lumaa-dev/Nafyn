@@ -21,7 +21,7 @@ defineRouteMeta({
                         required: ["mediaId", "title"],
                         properties: {
                             mediaId: { type: "string", description: "A track of the caller's library (media id)" },
-                            title: { type: "string", description: `1 to ${FEATURED_TITLE_MAX} characters` },
+                            title: { type: "string", description: "1 to 120 characters" },
                             image: { type: "string", format: "binary", description: "Optional banner; without it clients blur the track's cover" }
                         }
                     }
@@ -32,7 +32,7 @@ defineRouteMeta({
                         required: ["mediaId", "title"],
                         properties: {
                             mediaId: { type: "string" },
-                            title: { type: "string", description: `1 to ${FEATURED_TITLE_MAX} characters` }
+                            title: { type: "string", description: "1 to 120 characters" }
                         }
                     }
                 }

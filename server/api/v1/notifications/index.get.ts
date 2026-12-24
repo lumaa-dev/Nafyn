@@ -1,6 +1,6 @@
 import { countInbox, listInbox } from "~~/server/core/inbox";
 import { requireAuthToken } from "~~/server/utils/requireAuth";
-import { parsePagination, paginated, paginationQueryParams } from "~~/server/utils/pagination";
+import { parsePagination, paginated } from "~~/server/utils/pagination";
 
 defineRouteMeta({
     openAPI: {
@@ -8,8 +8,26 @@ defineRouteMeta({
         tags: ["notifications"],
         operationId: "getNotifications",
         parameters: [
-            ...paginationQueryParams,
-            { name: "filter", in: "query", required: false, description: "`unread` lists unread notifications only; `all` (default) lists every one", schema: { type: "string", enum: ["all", "unread"], default: "all" } }
+            {
+                name: "page",
+                in: "query",
+                required: false,
+                description: "1-indexed page number, defaults to 1",
+                schema: { type: "integer", minimum: 1, default: 1 }
+            }, {
+                name: "limit",
+                in: "query",
+                required: false,
+                description: "Items per page, defaults to 50, capped at 200",
+                schema: { type: "integer", minimum: 1, maximum: 200, default: 50 }
+            },
+            {
+                name: "filter",
+                in: "query",
+                required: false,
+                description: "`unread` lists unread notifications only; `all` (default) lists every one",
+                schema: { type: "string", enum: ["all", "unread"], default: "all" }
+            }
         ],
         responses: {
             "200": {

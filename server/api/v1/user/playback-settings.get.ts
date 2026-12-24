@@ -1,4 +1,4 @@
-import { getPlaybackSettings, CROSSFADE_MIN_MS, CROSSFADE_MAX_MS } from "~~/server/core/playbackSettings";
+import { getPlaybackSettings } from "~~/server/core/playbackSettings";
 
 defineRouteMeta({
     openAPI: {
@@ -20,7 +20,7 @@ defineRouteMeta({
                         required: ["crossfadeEnabled", "crossfadeMs"],
                         properties: {
                             crossfadeEnabled: { type: "boolean", description: "Defaults to true" },
-                            crossfadeMs: { type: "integer", minimum: CROSSFADE_MIN_MS, maximum: CROSSFADE_MAX_MS, description: "Crossfade length in milliseconds, defaults to 3000" }
+                            crossfadeMs: { type: "integer", minimum: 500, maximum: 12000, description: "Crossfade length in milliseconds, defaults to 3000" }
                         }
                     }
                 }

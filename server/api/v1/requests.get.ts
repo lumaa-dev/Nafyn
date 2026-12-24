@@ -1,7 +1,7 @@
 import { listRequests, countRequests, REQUEST_STATUS_GROUPS, type RequestListFilter, type RequestStatusGroup } from "~~/server/core/requests";
 import { getPermissionsById } from "~~/server/core/users";
 import { hasPermission, Permission } from "~~/server/entity/Permission";
-import { parsePagination, paginated, paginationQueryParams, paginatedResponseSchema } from "~~/server/utils/pagination";
+import { parsePagination, paginated } from "~~/server/utils/pagination";
 
 defineRouteMeta({
     openAPI: {
@@ -11,20 +11,66 @@ defineRouteMeta({
         // typed loosely like the shared pagination fragments (their string literals widen, which Nitro's
         // OpenAPI typing rejects at the type level only - the generated spec is unaffected)
         parameters: [
-            ...paginationQueryParams,
+            {
+                name: "page",
+                in: "query",
+                required: false,
+                description: "1-indexed page number, defaults to 1",
+                schema: { type: "integer", minimum: 1, default: 1 }
+            }, {
+                name: "limit",
+                in: "query",
+                required: false,
+                description: "Items per page, defaults to 50, capped at 200",
+                schema: { type: "integer", minimum: 1, maximum: 200, default: 50 }
+            },
             { name: "succeeded", in: "query", required: false, description: "Include completed requests; `false` leaves them out. Defaults to true", schema: { type: "boolean", default: true } },
             { name: "failed", in: "query", required: false, description: "Include failed requests; `false` leaves them out. Defaults to true", schema: { type: "boolean", default: true } },
-            { name: "waiting", in: "query", required: false, description: "Include requests waiting for a manager to accept them; `false` leaves them out. Defaults to true", schema: { type: "boolean", default: true } },
-            { name: "processing", in: "query", required: false, description: "Include requests being worked on (searching, downloading, processing); `false` leaves them out. Defaults to true", schema: { type: "boolean", default: true } },
-            { name: "type", in: "query", required: false, description: "Only album requests (`album`) or only track requests (`track`). Any other value, or none, lists both", schema: { type: "string", enum: ["album", "track"] } },
-            { name: "user", in: "query", required: false, description: "Only the requests of this account (user id). For a user without MANAGE_REQUESTS any id but their own lists nothing", schema: { type: "string" } }
+            {
+                name: "waiting",
+                in: "query",
+                required: false,
+                description: "Include requests waiting for a manager to accept them; `false` leaves them out. Defaults to true",
+                schema: { type: "boolean", default: true }
+            },
+            {
+                name: "processing",
+                in: "query",
+                required: false,
+                description: "Include requests being worked on (searching, downloading, processing); `false` leaves them out. Defaults to true",
+                schema: { type: "boolean", default: true }
+            },
+            {
+                name: "type",
+                in: "query",
+                required: false,
+                description: "Only album requests (`album`) or only track requests (`track`). Any other value, or none, lists both",
+                schema: { type: "string", enum: ["album", "track"] }
+            },
+            {
+                name: "user",
+                in: "query",
+                required: false,
+                description: "Only the requests of this account (user id). For a user without MANAGE_REQUESTS any id but their own lists nothing",
+                schema: { type: "string" }
+            }
         ],
         responses: {
             "200": {
                 description: "",
                 content: {
                     "application/json": {
-                        schema: paginatedResponseSchema("#/components/schemas/NafynRequest")
+                        schema: {
+                            type: "object",
+                            required: ["items", "page", "limit", "total", "hasMore"],
+                            properties: {
+                                items: { type: "array", items: { $ref: "#/components/schemas/NafynRequest" } },
+                                page: { type: "integer" },
+                                limit: { type: "integer" },
+                                total: { type: "integer", description: "Total number of items across every page" },
+                                hasMore: { type: "boolean", description: "Whether a further page exists" }
+                            }
+                        }
                     }
                 }
             },

@@ -6,7 +6,7 @@ import { consumeRateLimit } from "~~/server/utils/rateLimit";
 
 defineRouteMeta({
     openAPI: {
-        description: `Import a Discogs collection: the server reads the user's public Discogs collection (the \`username\` given, else the Discogs username on the caller's profile) and starts an import of its albums, exactly like POST /api/v1/import with \`albums\` - each one matched to a MusicBrainz release-group by title + artist and requested whole. Several pressings of one album are one item. Needs REQUEST_ALBUMS; at most ${MAX_IMPORT_TRACKS} albums, one running import per user. Can take a few seconds per 100 releases (Discogs' rate limit)`,
+        description: "Import a Discogs collection: the server reads the user's public Discogs collection (the `username` given, else the Discogs username on the caller's profile) and starts an import of its albums, exactly like POST /api/v1/import with `albums` - each one matched to a MusicBrainz release-group by title + artist and requested whole. Several pressings of one album are one item. Needs REQUEST_ALBUMS; at most 1000 albums, one running import per user. Can take a few seconds per 100 releases (Discogs' rate limit)",
         tags: ["import"],
         operationId: "importDiscogsCollection",
         requestBody: {
