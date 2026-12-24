@@ -485,7 +485,7 @@
       "empty": "Nothing has changed yet.",
       "platforms": {
         "nafyn": "Nafyn",
-        "ios": "iPhone & iPad",
+        "ios": "iOS",
         "android": "Android"
       }
     }

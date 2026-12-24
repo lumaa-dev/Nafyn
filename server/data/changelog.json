@@ -1,10 +1,50 @@
 {
   "baseCommits": {
-    "nafyn": "ee2075401e7d97eb3d0aa6fa93c863452d0353a4",
-    "ios": "ea3c5a873856e8055651d325d7da69517360ac03",
-    "android": "ff1a0ac29253b32a08811580990e74f4211955dd"
+    "nafyn": "23f3222",
+    "ios": "b10ee83",
+    "android": "e261890"
   },
   "entries": [
+    {
+      "start": "2026-12-20",
+      "end": "2026-12-24",
+      "label": "December 20-24",
+      "commits": {
+        "nafyn": 3,
+        "ios": 2,
+        "android": 0
+      },
+      "changes": [
+        {
+          "platform": "nafyn",
+          "text": "Search looks for one kind of result at a time: albums, artists or tracks. The \"All\" results are gone, and results are listed in the order MusicBrainz gives them."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Searching is faster: each search is a single request to MusicBrainz."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Pasting an ISRC code into search finds the track with that code."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Fixed memory that was kept after a request was abandoned, which could slowly run the server out of memory."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Server hardening: stricter limits on uploads, WebSocket connections and idle HTTP connections."
+        },
+        {
+          "platform": "ios",
+          "text": "When a screen fails to load, the error is shown where its content should be, instead of as a pop-up."
+        },
+        {
+          "platform": "ios",
+          "text": "Playback fixes in the player and the streaming loader."
+        }
+      ]
+    },
     {
       "start": "2026-12-19",
       "end": "2026-12-20",
