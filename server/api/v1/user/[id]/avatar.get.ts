@@ -1,5 +1,6 @@
 // serves a user's avatar image; public, because it is part of the public profile page (see profile/[username].get.ts)
 import { createReadStream, existsSync } from "node:fs";
+import { streamResponse } from "~~/server/utils/streamResponse";
 import { avatarFilePath } from "~~/server/utils/avatar";
 
 defineRouteMeta({
@@ -65,5 +66,5 @@ export default defineEventHandler(async (event) => {
 
     setResponseHeader(event, "Content-Type", "image/webp");
     setResponseHeader(event, "Cache-Control", "public, max-age=3600");
-    return sendStream(event, createReadStream(path));
+    return streamResponse(event, createReadStream(path));
 });

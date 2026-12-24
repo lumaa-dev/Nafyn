@@ -17,6 +17,7 @@
 import ProgressiveBlur from './TopProgressiveBlur.vue';
 import Wordmark from './Wordmark.vue';
 
+const route = useRoute();
 const searchText = ref("");
 const mobileSearchActive = ref(false);
 const headerRef = ref<HTMLElement | null>(null);
@@ -29,7 +30,8 @@ const props = defineProps({
 
 function search() {
   const q = searchText.value.trim();
-  if (q) navigateTo(`/search?q=${encodeURIComponent(q)}`);
+  // searching again keeps the kind of result picked on the search page
+  if (q) navigateTo({ path: "/search", query: { q, type: route.path === "/search" ? route.query.type : undefined } });
 }
 
 function onClickOutside(event: MouseEvent) {

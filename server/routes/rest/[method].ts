@@ -16,6 +16,7 @@ import { Readable } from "node:stream";
 import type { H3Event } from "h3";
 import {
     findPlayableEntry,
+    playableMediaIds,
     findAnyFilePathsForMedia,
     getAlbumOfUser,
     getAlbumSongsOfUser,
@@ -53,6 +54,7 @@ import { getCachedCover } from "~~/server/utils/coverArtCache";
 import { parseCoverArtUrl } from "~~/server/utils/coverUrl";
 import { mediaCoverFilePath } from "~~/server/utils/mediaCover";
 import { getArtistInfo } from "~~/server/utils/artistInfo";
+import { streamResponse } from "~~/server/utils/streamResponse";
 import { resolveArtistImage } from "~~/server/utils/artistImage";
 import { authenticateSubsonic } from "~~/server/utils/subsonicAuth";
 import { sendSubsonicResponse, errorNode, SubsonicErrors, SubsonicApiError, el, asList, type SubsonicNode, type SubsonicFormat } from "~~/server/utils/subsonicResponse";
@@ -202,6 +204,9 @@ async function addSongsSafely(playlistId: string, mediaIds: string[], addedBy: s
     if (mediaIds.length > MAX_TRACKS_PER_ADD) {
         throw new SubsonicApiError(SubsonicErrors.generic(`At most ${MAX_TRACKS_PER_ADD} songs can be added at once`));
     }
+    // SECURITY: see playableMediaIds - a playlist entry gives everyone who sees the playlist access to the track
+    const playable = await playableMediaIds(addedBy, mediaIds);
+    if (mediaIds.some((id) => !playable.has(id))) throw new SubsonicApiError(SubsonicErrors.notFound);
     try {
         await addEntries(playlistId, mediaIds, addedBy);
     } catch {
@@ -400,8 +405,10 @@ const handlers: Record<string, Handler> = {
                     : SubsonicErrors.notAuthorized);
             }
 
-            for (const entry of await getEntries(playlist.id)) await removeEntry(entry.entryId);
+            // added first: when one of the songs is refused, the playlist keeps what it had
+            const previous = await getEntries(playlist.id);
             if (songIds.length > 0) await addSongsSafely(playlist.id, songIds, user.id);
+            for (const entry of previous) await removeEntry(entry.entryId);
         } else {
             if (!name) throw new SubsonicApiError(SubsonicErrors.missingParameter);
             playlist = await createPlaylistRow(user.id, name.slice(0, 100), null, "private");
@@ -548,7 +555,7 @@ async function handleStream(event: H3Event, query: Record<string, unknown>, user
     const range = getHeader(event, "Range");
     if (!range) {
         setResponseHeader(event, "Content-Length", fileSize);
-        await sendStream(event, createReadStream(entry.filePath));
+        await streamResponse(event, createReadStream(entry.filePath));
         return;
     }
 
@@ -571,7 +578,7 @@ async function handleStream(event: H3Event, query: Record<string, unknown>, user
     setResponseStatus(event, 206);
     setResponseHeader(event, "Content-Range", `bytes ${start}-${end}/${fileSize}`);
     setResponseHeader(event, "Content-Length", end - start + 1);
-    await sendStream(event, createReadStream(entry.filePath, { start, end }));
+    await streamResponse(event, createReadStream(entry.filePath, { start, end }));
 }
 
 async function handleCoverArt(event: H3Event, query: Record<string, unknown>, user: NafynUser): Promise<void> {
@@ -618,7 +625,7 @@ async function handleCoverArt(event: H3Event, query: Record<string, unknown>, us
         setResponseHeader(event, "Content-Type", "image/webp");
         setResponseHeader(event, "Content-Length", statSync(localFile).size);
         setResponseHeader(event, "Cache-Control", "private, max-age=3600");
-        await sendStream(event, createReadStream(localFile));
+        await streamResponse(event, createReadStream(localFile));
         return;
     }
 
@@ -631,7 +638,7 @@ async function handleCoverArt(event: H3Event, query: Record<string, unknown>, us
         if (!cached || cached === "missing") throw new SubsonicApiError(SubsonicErrors.notFound);
         setResponseHeader(event, "Content-Type", cached.contentType);
         setResponseHeader(event, "Cache-Control", "public, max-age=86400");
-        await sendStream(event, cached.stream());
+        await streamResponse(event, cached.stream());
         return;
     }
 
@@ -640,7 +647,7 @@ async function handleCoverArt(event: H3Event, query: Record<string, unknown>, us
 
     setResponseHeader(event, "Content-Type", upstream.headers.get("Content-Type") ?? "image/jpeg");
     setResponseHeader(event, "Cache-Control", "public, max-age=86400");
-    await sendStream(event, Readable.fromWeb(upstream.body as import("stream/web").ReadableStream));
+    await streamResponse(event, Readable.fromWeb(upstream.body as import("stream/web").ReadableStream));
 }
 
 const BINARY_METHODS = new Set(["stream", "download", "getCoverArt"]);

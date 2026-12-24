@@ -4,7 +4,6 @@ import { createInsightsTables, resolveTableOptions } from "./insightsSchema";
 import { runMigrations } from "./migrations";
 import { createInboxTables } from "./inbox";
 import { createFeaturedTables } from "./featured";
-import { createSearchTables } from "./searchStore";
 import { createRecommendationTables } from "./recSchema";
 
 let pool: mysql.Pool | null = null;
@@ -39,7 +38,12 @@ function getPool(): mysql.Pool {
             waitForConnections: true,
             // one request is several queries, and a library page, a stream's access check, the schedulers and a download all
             // want a connection at once: 10 made them queue behind each other (MYSQL_POOL_SIZE, default 20)
-            connectionLimit: poolSize()
+            connectionLimit: poolSize(),
+            // Statements are prepared once per connection and kept, on both sides, with the description of every
+            // column. The driver's default is 16,000 per connection, and there is no shortage of distinct ones here:
+            // LIMIT/OFFSET are written into the text (see sqlInt) and an IN (...) list has as many `?` as items.
+            // Across the pool that grew for weeks, into gigabytes and past MySQL's own max_prepared_stmt_count.
+            maxPreparedStatements: 200
         });
 
         // ...and pin the SERVER session to UTC too. These are two different things, and conflating them is
@@ -540,7 +544,6 @@ export async function initDatabases(): Promise<void> {
     await createMediaChildTables();
     await createInsightsTables();
     await createRecommendationTables();
-    await createSearchTables();
     await createInboxTables();
     await createFeaturedTables();
     await runMigrations();

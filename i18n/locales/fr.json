@@ -143,10 +143,10 @@
       "ep": "EP",
       "artist": "Artiste"
     },
-    "best": "Meilleur résultat",
     "loading": "Recherche en cours…",
     "empty": "Aucun résultat.",
-    "hint": "Rechercher par titre ou « Artiste - Titre » - dans n'importe quelle écriture, ou en lettres latines pour un titre japonais, coréen ou chinois",
+    "hint": "Rechercher par titre, artiste ou les deux",
+    "kinds": "Type de résultat",
     "toggle": "Rechercher"
   },
   "requests": {

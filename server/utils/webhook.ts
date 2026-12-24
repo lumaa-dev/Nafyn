@@ -45,6 +45,7 @@ const MAX_GLOBAL_WEBHOOKS = 20;
 const MAX_URL_LENGTH = 2048;
 const MAX_NAME_LENGTH = 100;
 const DELIVERY_TIMEOUT_MS = 8_000;
+const MAX_RESPONSE_BYTES = 64 * 1024;
 // consecutive failures before a webhook is switched off; the settings UI shows why
 const AUTO_DISABLE_AFTER = 10;
 const USER_AGENT = "Nafyn (+https://github.com/lumaa-dev/Nafyn)";
@@ -594,15 +595,30 @@ async function post(out: OutgoingRequest, allowPrivate: boolean): Promise<{ stat
             // only the first couple of KB matter (an error message to surface in the settings UI)
             const chunks: Buffer[] = [];
             let size = 0;
+            const done = () => {
+                clearTimeout(deadline);
+                resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString("utf8").slice(0, 2048) });
+            };
             res.on("data", (chunk: Buffer) => {
                 if (size < 2048) chunks.push(chunk);
                 size += chunk.length;
+                // SECURITY: any account can point a webhook at a server of its own, which may never stop sending
+                if (size > MAX_RESPONSE_BYTES) {
+                    done();
+                    req.destroy();
+                }
             });
-            res.on("end", () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString("utf8").slice(0, 2048) }));
-            res.on("error", reject);
+            res.on("end", done);
+            res.on("error", fail);
         });
+        const fail = (error: Error) => {
+            clearTimeout(deadline);
+            reject(error);
+        };
+        // `timeout` only measures silence: a byte every few seconds would keep the delivery open forever
+        const deadline = setTimeout(() => req.destroy(new Error("Timed out")), DELIVERY_TIMEOUT_MS * 2);
         req.on("timeout", () => req.destroy(new Error("Timed out")));
-        req.on("error", reject);
+        req.on("error", fail);
         req.end(payload);
     });
 }

@@ -1,5 +1,5 @@
 // Where a track sits on its medium, as a plain integer (`media.trackNumber`, the file's `track=` tag).
-// Pure: no Nitro auto-imports, so `tests/trackPosition.test.ts` runs under `bun test`.
+// Pure: no Nitro auto-imports, so `tests/musicbrainz/trackPosition.test.ts` runs under `bun test`.
 //
 // MusicBrainz gives every track two fields: `position` (1, 2, 3... within the medium, always an integer) and
 // `number` (what the sleeve prints: "1", "A1", "B3", "1-04", "CD2-3"...). Only `position` is a track number; a

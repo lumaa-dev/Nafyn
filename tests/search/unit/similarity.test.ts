@@ -7,44 +7,14 @@ import {
 
 const n = (value: string) => normalizeText(value, config);
 
-describe("tokenization per script", () => {
-    test("Latin, Cyrillic and Greek are word tokens", () => {
-        expect(n("Dark Side Moon").words).toEqual(["dark", "side", "moon"]);
-        expect(n("Группа крови").words).toEqual(["группа", "крови"]);
-        expect(n("Σωκράτης Μάλαμας").words).toEqual(["σωκρατησ", "μαλαμασ"]);
-    });
-
-    test("digits are word tokens", () => {
-        expect(n("Apollo 440").words).toEqual(["apollo", "440"]);
-    });
-
-    test("CJK has no word tokens, only characters", () => {
-        for (const value of ["宇多田ヒカル", "方大同", "방탄소년단", "ありがとう", "ประเทศไทย"]) {
-            const t = n(value);
-            expect(t.words).toEqual([]);
-            expect(t.cjk.length).toBeGreaterThan(0);
-        }
-    });
-
-    test("spaces inside CJK text do not matter", () => {
-        expect(n("宇多田 ヒカル").cjk).toBe(n("宇多田ヒカル").cjk);
-    });
-
-    test("mixed scripts split into words and a CJK run", () => {
-        const t = n("Utada 宇多田ヒカル");
-        expect(t.words).toEqual(["utada"]);
-        expect(t.cjk).toBe("宇多田ひかる");
-    });
-
+describe("CJK similarity", () => {
     test("n-grams: bigrams, unigrams for very short strings", () => {
         expect(grams("宇多田ひかる", 2)).toEqual(["宇多", "多田", "田ひ", "ひか", "かる"]);
         expect(grams("愛情", 1)).toEqual(["愛", "情"]);
         expect(gramSize("愛情", "愛情物語")).toBe(1);
         expect(gramSize("宇多田ひかる", "宇多田ヒカル")).toBe(2);
     });
-});
 
-describe("CJK similarity", () => {
     test("identical text scores 1, kana script does not matter", () => {
         expect(compareCjk(n("宇多田ヒカル").cjk, n("宇多田ひかる").cjk).dice).toBe(1);
     });

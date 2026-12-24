@@ -9,7 +9,7 @@ Multi-user: separate libraries and separate permissions per user. Users request 
 
 ## Features
 
-- **Search and request** albums and tracks from MusicBrainz, with a search engine that understands accents, aliases, non-Latin scripts and "artist + title" typed in one box.
+- **Search and request** albums and tracks from MusicBrainz: pick albums, artists or tracks, and type.
 - **Verified downloads**: every file is fingerprinted and checked against the requested recording before it enters a library.
 - **Web player** with queue, history, lyrics, crossfade and an immersive Now Playing view; **playlists** (shared or private); manual import of audio files you already own (**Import music**, with your own metadata and cover).
 - **Playlist imports** from other services (for example Apple Music, through the [iOS app](https://github.com/lumaa-dev/NafynApp)): a whole playlist is resolved and requested in the background.
@@ -164,7 +164,7 @@ Configured via environment variables (see `.env.example`):
 | `FCM_SERVICE_ACCOUNT_FILE` | Path of the Firebase service-account key (JSON) used to push to the Android app (FCM). Leave empty to switch FCM off. See [Notifications](#notifications). |
 | `NAFYN_NOTIFICATION_SCHEDULER` | Set `false` to stop this replica running the release-countdown scheduler. Safe on several replicas. |
 | `NAFYN_ENV_CHECK` | Set `false` to silence the configuration report logged at boot. `bun run check:env` prints it on demand. |
-| `NAFYN_SEARCH_*` | Tunables of the [search engine](#search) (relevance floor, best-result margin, candidate pool, ...), all optional. Listed in [`.env.example`](.env.example). |
+| `NAFYN_SEARCH_*` | How strictly [playlist imports](#playlist-imports) match a track or album to MusicBrainz, all optional. The search page does not use them. Listed in [`.env.example`](.env.example). |
 | `NAFYN_UNITY_ENABLED` | Set `false` to turn [Nafyn Unity](#nafyn-unity) off outright. Needed when running more than one replica behind a load balancer — the live registry is in-process. |
 | `NAFYN_UNITY_SCHEDULER` | Set `false` to stop this replica running the session-cleanup job. |
 | `NAFYN_INSIGHTS_SCHEDULER` | Set `false` to stop this replica running the listening-insights rollup/snapshot/reel jobs. |
@@ -192,15 +192,9 @@ Nobody edits their own account through the account-management screen, admin incl
 
 ## Search
 
-`GET /api/v1/search` ([`server/utils/search/`](server/utils/search/)) normalizes the query (accents, full-width forms, `feat.` credits, edition words like *Deluxe* / *Remastered 2011*, track numbers, YouTube noise; CJK is never transliterated), recalls candidates from several MusicBrainz searches (phrase, loose terms, artist aliases), then filters and ranks them:
+Pick what to look for - **albums, artists or tracks** - and type. `GET /api/v1/search?q=&filter=album|artist|track` ([`server/utils/musicbrainzSearch.ts`](server/utils/musicbrainzSearch.ts)) sends the text as typed to MusicBrainz' own search of that kind (release-group, artist or recording) and returns the answer as is, in MusicBrainz' order. `filter` defaults to `album`; `limit` (20, at most 50) and `offset` page through the results. Typing an ISRC (hyphens allowed) instead returns the track or tracks carrying that code, whatever type is picked.
 
-- **Only Official releases with a Digital Media edition** count. Bootlegs, promos, pseudo-releases, compilations / "best of" titles (multilingual) and Deluxe / Remaster editions are dropped — unless the query itself asks for a deluxe, a remaster or a "best of" title (a release-group typed *Compilation* is never returned).
-- **Relevance** is a containment score: *Led Zeppelin* does not match *Led Zeppelin II*. Artists are compared with all their aliases and sort names, so `Utada Hikaru` finds `宇多田ヒカル`.
-- **Ranking puts results with a front cover first**, then relevance, artist, title exactness, album > EP > single, earliest digital release date. A correct match without a cover therefore ranks below a covered, relevant one, on purpose.
-- Every album/track result carries a `match` score breakdown and a `bestResult` flag. `bestResult` is true on **at most one** result: the top one, when it scores high enough, has a front cover (or an exact UPC/ISRC match) and clearly beats the runner-up. If the top results are too close, nobody is flagged and the consumer decides.
-- Optional query parameters: `title`, `artist`, `upc` (UPC-A/EAN-13 of the album) and `isrc` (of the track). A valid code is strong evidence and boosts its result; an invalid one is ignored, and a code that finds nothing usable falls back to `title` + `artist`, which must accompany it. Tunables: see `NAFYN_SEARCH_*` in [`.env.example`](.env.example).
-
-`bun run test` runs everything under `tests/` without network: the search unit and engine tests, a regression set replayed from recorded MusicBrainz responses, AcoustID candidate scoring, cover URLs, Soulseek ranking and the import track picking. `bun run search:record [case | fixture]` re-records the search fixtures from the live API.
+`bun run test` runs everything under `tests/` without network. `bun run search:record [case | fixture]` re-records the MusicBrainz responses the import matcher is tested against from the live API.
 
 ## Playlist imports
 

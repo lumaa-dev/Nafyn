@@ -1,5 +1,5 @@
 import { getUserById, updateUser, getPermissionsById, isUsernameTaken, getOwnerId } from "~~/server/core/users";
-import { canManageUser, Permission } from "~~/server/entity/Permission";
+import { ALL_PERMISSIONS, canManageUser, Permission } from "~~/server/entity/Permission";
 import { assertValidUsername } from "~~/server/utils/validation";
 import type { NafynUser } from "~~/server/entity/NafynUser";
 
@@ -147,6 +147,11 @@ export default defineEventHandler(async (event) => {
         const permissions = body.permissions;
         if (typeof permissions !== "number" || !Number.isInteger(permissions) || permissions < 0) {
             throw createError({ statusCode: 400, statusMessage: "permissions must be a non-negative integer" });
+        }
+        // SECURITY: a bit nobody uses today is what a new permission will be tomorrow, and ADMIN moves to the next
+        // free one each time (see Permission.ts): stored now, it would be granted by that update
+        if (permissions > ALL_PERMISSIONS) {
+            throw createError({ statusCode: 400, statusMessage: "Unknown permission" });
         }
 
         const escalationBits = Permission.MANAGE_ACCOUNTS | Permission.ADMIN;

@@ -9,7 +9,7 @@
 // can't send an Authorization header, so the `nafynToken` cookie is accepted too. Without a login, only the
 // covers of tracks in a public playlist are served (anonymous visitors can view those). The params are a validated
 // (type, uuid, size) triple, never a URL.
-import { sendStream } from "h3";
+import { streamResponse } from "~~/server/utils/streamResponse";
 import { verifyAuthToken } from "~~/server/utils/jwt";
 import { isUuid } from "~~/server/utils/ids";
 import { getClientIP } from "~~/server/utils/clientIp";
@@ -91,5 +91,5 @@ export default defineEventHandler(async (event) => {
     setResponseHeader(event, "Content-Type", cover.contentType);
     setResponseHeader(event, "Cache-Control", "private, max-age=31536000, immutable");
     setResponseHeader(event, "X-Content-Type-Options", "nosniff");
-    return sendStream(event, cover.stream());
+    return streamResponse(event, cover.stream());
 });

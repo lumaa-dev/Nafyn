@@ -241,6 +241,14 @@ const MIGRATIONS: Migration[] = [
                 throw error;
             }
         }
+    },
+    {
+        // the search page asks MusicBrainz directly now; both tables only ever held copies of its answers
+        id: "2026-12-drop-search-store",
+        up: async (conn) => {
+            await conn.query(`DROP TABLE IF EXISTS search_cache`);
+            await conn.query(`DROP TABLE IF EXISTS search_documents`);
+        }
     }
 ];
 

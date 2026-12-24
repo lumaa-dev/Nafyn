@@ -64,7 +64,7 @@ describe("UPC lookup and fallback", () => {
         groups: [
             album("two", "Led Zeppelin II", zep, { releases: [{ id: "two-cd", format: "CD", barcode: "075678263323", date: "1994" }, { id: "two-dig", date: "2014" }] }),
             album("four", "Led Zeppelin IV", zep, { releases: [{ id: "four-dig", date: "2014", barcode: "603497920068" }] }),
-            album("cdonly", "Obscure", "Nobody", { releases: [{ id: "obs-cd", format: "CD", barcode: "5012345678900" }] })
+            album("comp", "Led Zeppelin II", zep, { secondary: ["Compilation"], releases: [{ id: "comp-r1", barcode: "5012345678900" }] })
         ]
     };
 
@@ -101,7 +101,7 @@ describe("UPC lookup and fallback", () => {
     });
 
     test("a code whose hits all fail the hard filters falls back too", async () => {
-        // the barcode belongs to a CD-only record, so it can never be returned…
+        // the barcode belongs to a compilation, so it can never be returned…
         const deps = stubDeps(world, { covered: ["two"] });
         const { results } = await searchAlbums({ title: "Led Zeppelin II", artist: "Led Zeppelin", upc: "5012345678900" }, deps);
         // …and the title search still answers

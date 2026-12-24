@@ -1311,6 +1311,11 @@ async function unityEnabledFor(userId: string, session: NowPlayingSession): Prom
 // overlapping calls could otherwise both decide to `start` the same device
 const queues = new Map<string, Promise<void>>();
 
+// The newest state still waiting for its turn, per user. A state holds the whole queue and one arrives every second:
+// while a push or the database is slow, a newer one takes the waiting one's place instead of lining up behind it.
+interface PendingState { masterSessionId: string, masterLabel: string, state: UnityPlayerState }
+const pendingStates = new Map<string, PendingState>();
+
 function enqueue(userId: string, work: () => Promise<void>): Promise<void> {
     const next = (queues.get(userId) ?? Promise.resolve())
         .then(work)
@@ -1328,7 +1333,18 @@ function enqueue(userId: string, work: () => Promise<void>): Promise<void> {
  */
 export function nowPlayingOnState(userId: string, masterSessionId: string, masterLabel: string, rawState: unknown): Promise<void> {
     if (!pushEnabled() || !rawState || typeof rawState !== "object") return Promise.resolve();
-    return enqueue(userId, () => handleState(userId, masterSessionId, masterLabel, rawState as UnityPlayerState));
+    const pending: PendingState = { masterSessionId, masterLabel, state: rawState as UnityPlayerState };
+    if (pendingStates.has(userId)) {
+        pendingStates.set(userId, pending);
+        return queues.get(userId) ?? Promise.resolve();
+    }
+    pendingStates.set(userId, pending);
+    return enqueue(userId, async () => {
+        const next = pendingStates.get(userId);
+        if (!next) return;
+        pendingStates.delete(userId);
+        await handleState(userId, next.masterSessionId, next.masterLabel, next.state);
+    });
 }
 
 async function handleState(userId: string, masterSessionId: string, masterLabel: string, state: UnityPlayerState): Promise<void> {
@@ -1394,7 +1410,9 @@ async function handleState(userId: string, masterSessionId: string, masterLabel:
 
 /** Ends the user's remote session everywhere (master gone, master changed, account erased). */
 export function nowPlayingEnd(userId: string): Promise<void> {
-    if (!nowPlaying.has(userId)) return Promise.resolve();
+    // what was still waiting describes the session that ends here
+    pendingStates.delete(userId);
+    if (!nowPlaying.has(userId) && !queues.has(userId)) return Promise.resolve();
     return enqueue(userId, () => endSession(userId));
 }
 

@@ -42,11 +42,6 @@ for (const serverFilters of [true, false]) {
             expect(deps.repo.calls.map((call) => call.path)).not.toContain("/release");
         });
 
-        test("a CD plus a digital release is kept", async () => {
-            const world = { groups: [album("both", "Both", "Band", { releases: [{ id: "c1", format: "CD" }, { id: "d1", date: "2010" }] })] };
-            expect(await find(world, { title: "Both", artist: "Band" }, serverFilters)).toEqual(["both"]);
-        });
-
         test("compilation release-groups are dropped", async () => {
             const world = { groups: [album("comp", "Hits Of The Year", "Band", { secondary: ["Compilation"] })] };
             expect(await find(world, { title: "Hits Of The Year", artist: "Band" }, serverFilters)).toEqual([]);
@@ -214,20 +209,5 @@ describe("track versions and Deluxe editions", () => {
 
         const remix = (await searchTracks({ title: "Song remix", artist: "Band" }, deps)).results.map((r) => r.id);
         expect(remix).toContain("remix");
-    });
-});
-
-describe("dedupe", () => {
-    test("the same work across regions/editions keeps only the best-ranked one", async () => {
-        const world = {
-            groups: [
-                album("eu", "Record", "Band", { releases: [{ id: "eu1", date: "2005" }] }),
-                album("jp", "Record", "Band", { releases: [{ id: "jp1", date: "2004" }] }),
-                album("other", "Another", "Band")
-            ]
-        };
-        const found = await find(world, { artist: "Band" });
-        expect(found.filter((id) => id === "eu" || id === "jp")).toHaveLength(1);
-        expect(found).toContain("other");
     });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Rng, addOuter, choleskySolve, cholesky, identity, matVec, normalQuantile, quadForm, shermanMorrisonUpdate, spdInverse } from "../../server/utils/recommender/math";
+import { Rng, addOuter, choleskySolve, cholesky, identity, normalQuantile, quadForm, shermanMorrisonUpdate, spdInverse } from "../../server/utils/recommender/math";
 import { explorationScore, scoreActions } from "../../server/utils/recommender/bandit/score";
 import { LinUcbPolicy } from "../../server/utils/recommender/bandit/linucb";
 import { FactorizationMachine, Mlp, trainModel } from "../../server/utils/recommender/bandit/nn";

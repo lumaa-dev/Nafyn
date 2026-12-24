@@ -18,6 +18,9 @@ export enum Permission {
     ADMIN = 1024
 }
 
+/** Every bit in use. ADMIN is the highest one, so everything up to it. */
+export const ALL_PERMISSIONS = Permission.ADMIN * 2 - 1;
+
 export function hasPermission(permissions: number, requiredPermission: Permission): boolean {
     if (permissions & Permission.ADMIN) return true;
     return !!(permissions & requiredPermission);

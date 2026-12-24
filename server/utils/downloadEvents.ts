@@ -26,6 +26,8 @@ function getEmitter(requestId: string): EventEmitter {
     let emitter = emitters.get(requestId);
     if (!emitter) {
         emitter = new EventEmitter();
+        // one listener per open socket: several pages and devices may follow one request
+        emitter.setMaxListeners(0);
         emitters.set(requestId, emitter);
     }
     return emitter;
@@ -37,7 +39,8 @@ export function emitDownloadProgress(event: DownloadProgressEvent): void {
         console.log(`[downloadEvents] ${event.stage} > ${event.message ?? "No message..."} (${event.bytesDownloaded ?? 0}/${event.totalBytes ?? 0})`);
     }
 
-    getEmitter(event.requestId).emit("progress", event);
+    // nobody watching: nothing to create (and to keep) an emitter for
+    emitters.get(event.requestId)?.emit("progress", event);
     for (const listener of globalListeners) {
         try {
             listener(event);
@@ -56,7 +59,11 @@ export function onAnyDownloadProgress(listener: (event: DownloadProgressEvent) =
 export function onDownloadProgress(requestId: string, listener: (event: DownloadProgressEvent) => void): () => void {
     const emitter = getEmitter(requestId);
     emitter.on("progress", listener);
-    return () => emitter.off("progress", listener);
+    return () => {
+        emitter.off("progress", listener);
+        // a request that is over is never cleared again, so whoever leaves last takes the emitter along
+        if (emitter.listenerCount("progress") === 0 && emitters.get(requestId) === emitter) emitters.delete(requestId);
+    };
 }
 
 // call once a request reaches "completed"/"failed" so the emitter doesn't leak forever

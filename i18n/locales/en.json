@@ -143,10 +143,10 @@
       "ep": "EP",
       "artist": "Artist"
     },
-    "best": "Best match",
     "loading": "Searching…",
     "empty": "No results.",
-    "hint": "Search by title or \"Artist - Title\" - in any script, or in Latin letters for a Japanese, Korean or Chinese song",
+    "hint": "Search by title, artist or both",
+    "kinds": "Result type",
     "toggle": "Search"
   },
   "requests": {

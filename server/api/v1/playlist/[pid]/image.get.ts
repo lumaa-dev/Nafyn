@@ -1,6 +1,7 @@
 // serves a playlist's cover image; public for public playlists, otherwise requires owner/member access
 import { createReadStream, existsSync } from "node:fs";
 import { getPlaylistById, hasAccess } from "~~/server/core/playlists";
+import { streamResponse } from "~~/server/utils/streamResponse";
 import { playlistImageFilePath } from "~~/server/utils/playlistImage";
 import { verifyAuthToken } from "~~/server/utils/jwt";
 
@@ -97,5 +98,5 @@ export default defineEventHandler(async (event) => {
 
     setResponseHeader(event, "Content-Type", "image/webp");
     setResponseHeader(event, "Cache-Control", "private, max-age=3600");
-    return sendStream(event, createReadStream(path));
+    return streamResponse(event, createReadStream(path));
 });

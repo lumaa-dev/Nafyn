@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-    MusicBrainzError, MusicBrainzRepository, escapeLucene, luceneQuote, luceneTerms, withMusicBrainzContext,
+    MusicBrainzError, MusicBrainzRepository, withMusicBrainzContext,
     type Transport, type TransportResponse
 } from "../../server/utils/musicbrainzRepository";
 
@@ -30,21 +30,6 @@ function harness(responses: Array<TransportResponse | Error>, options: Partial<C
 
 const ok = (body: unknown = { ok: true }): TransportResponse => ({ status: 200, body });
 const busy = (): TransportResponse => ({ status: 503, body: { error: "The MusicBrainz web server is currently busy." } });
-
-describe("Lucene escaping", () => {
-    test("every special character is escaped", () => {
-        expect(escapeLucene('AC/DC (live) [x] {y} + - ! ^ ~ * ? : \\ "q" && ||')).toBe('AC\\/DC \\(live\\) \\[x\\] \\{y\\} \\+ \\- \\! \\^ \\~ \\* \\? \\: \\\\ \\"q\\" \\&\\& \\|\\|');
-    });
-
-    test("phrases only need quote and backslash escaped", () => {
-        expect(luceneQuote('say "hi" (now)')).toBe('"say \\"hi\\" (now)"');
-        expect(luceneQuote("a\\b")).toBe('"a\\\\b"');
-    });
-
-    test("terms are required individually", () => {
-        expect(luceneTerms("rock (and) roll")).toBe("rock AND \\(and\\) AND roll");
-    });
-});
 
 describe("MusicBrainzRepository", () => {
     test("one global limiter spaces requests", async () => {
@@ -175,7 +160,6 @@ describe("MusicBrainzRepository", () => {
         await expect(short.repo.request("/b")).rejects.toMatchObject({ status: 503, message: expect.stringContaining("circuit") });
         expect(short.urls).toHaveLength(1);
 
-        h.advance(31_000);
         const recovered = harness([down, ok()], { minIntervalMs: 0, maxRetries: 0, breakerThreshold: 1, breakerCooldownMs: 1000 });
         await expect(recovered.repo.request("/a")).rejects.toBeDefined();
         recovered.advance(1500);
@@ -241,5 +225,18 @@ describe("MusicBrainzRepository", () => {
         // /a got the 503 at t=0: nobody leaves before t=2000 (two intervals), /b included
         expect(h.clock).toBeGreaterThanOrEqual(3000);
     });
-});
 
+    test("the cache is bounded by the size of what it holds, not only by the number of answers", async () => {
+        let calls = 0;
+        const repo = new MusicBrainzRepository({
+            userAgent: "x", minIntervalMs: 0, maxCacheChars: 4000,
+            transport: async () => { calls++; return { status: 200, body: { text: "x".repeat(900) } }; }
+        });
+        for (let i = 0; i < 6; i++) await repo.request(`/release/${i}`);
+        expect(calls).toBe(6);
+        await repo.request("/release/5");
+        expect(calls).toBe(6);
+        await repo.request("/release/0");
+        expect(calls).toBe(7);
+    });
+});

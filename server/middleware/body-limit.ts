@@ -12,6 +12,10 @@
 //     sendBeacon body and every Subsonic client form post sends one.
 //   - a chunked body (no length until it's over) is refused outright, since its size can only be learned by
 //     buffering it - which is exactly what this exists to prevent.
+//
+// The body itself is then read by utils/requestBody.ts, which gives up when the client does.
+import { guardRequestBody } from "../utils/requestBody";
+
 const DEFAULT_LIMIT_BYTES = 1 * 1024 * 1024;
 const IMAGE_UPLOAD_LIMIT_BYTES = 20 * 1024 * 1024;
 // audio (MAX_IMPORT_BYTES, 200 MB) + an optional cover (16 MB) + multipart framing and metadata
@@ -23,7 +27,8 @@ const LARGE_BODY_ROUTES: { method: string, pattern: RegExp, limit: number }[] = 
     { method: "PUT", pattern: new RegExp(`^/api/v1/library/${UUID}/cover$`), limit: IMAGE_UPLOAD_LIMIT_BYTES },
     { method: "POST", pattern: /^\/api\/v1\/user\/avatar$/, limit: IMAGE_UPLOAD_LIMIT_BYTES },
     { method: "POST", pattern: new RegExp(`^/api/v1/users/${UUID}/avatar$`), limit: IMAGE_UPLOAD_LIMIT_BYTES },
-    { method: "POST", pattern: new RegExp(`^/api/v1/playlist/${UUID}/image$`), limit: IMAGE_UPLOAD_LIMIT_BYTES }
+    { method: "POST", pattern: new RegExp(`^/api/v1/playlist/${UUID}/image$`), limit: IMAGE_UPLOAD_LIMIT_BYTES },
+    { method: "POST", pattern: /^\/api\/v1\/featured$/, limit: IMAGE_UPLOAD_LIMIT_BYTES }
 ];
 
 function limitFor(method: string, path: string): number {
@@ -56,4 +61,5 @@ export default defineEventHandler((event) => {
     if (Number(rawLength) > limitFor(method, path)) {
         throw createError({ statusCode: 413, statusMessage: "Request body is too large" });
     }
+    guardRequestBody(event, Number(rawLength));
 });

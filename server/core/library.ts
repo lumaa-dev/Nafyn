@@ -111,6 +111,36 @@ export async function findPlayableEntry(userId: string, mediaId: string): Promis
     return row ?? null;
 }
 
+/**
+ * findPlayableEntry for many tracks: the ones among `mediaIds` that `userId` may play.
+ *
+ * SECURITY: this is what may be put in a playlist. An entry makes its track playable for everybody who can see the
+ * playlist, its owner first, so accepting any existing id let an account add somebody else's private track to a
+ * playlist of its own and stream it from there.
+ */
+export async function playableMediaIds(userId: string, mediaIds: string[]): Promise<Set<string>> {
+    const playable = new Set<string>();
+    const unique = [...new Set(mediaIds)];
+    const CHUNK = 500;
+    for (let i = 0; i < unique.length; i += CHUNK) {
+        const chunk = unique.slice(i, i + CHUNK);
+        const rows = await getLibrariesDb().prepare(`
+            SELECT DISTINCT le.mediaId FROM library_entries le
+            WHERE le.mediaId IN (${chunk.map(() => "?").join(", ")}) AND (le.userId = ? OR EXISTS (
+                SELECT 1 FROM playlist_entries pe
+                JOIN playlists p ON p.id = pe.playlistId
+                LEFT JOIN playlist_members pm ON pm.playlistId = p.id AND pm.userId = ?
+                WHERE pe.mediaId = le.mediaId
+                  AND (p.ownerId = ? OR pm.id IS NOT NULL OR p.privacy = 'public')
+            ) OR EXISTS (
+                SELECT 1 FROM featured_tracks ft WHERE ft.mediaId = le.mediaId
+            ))
+        `).all(...chunk, userId, userId, userId) as { mediaId: string }[];
+        for (const row of rows) playable.add(row.mediaId);
+    }
+    return playable;
+}
+
 // true when some user other than `userId` also has this media row in their library
 export async function isMediaSharedWithOthers(userId: string, mediaId: string): Promise<boolean> {
     const row = await getLibrariesDb()

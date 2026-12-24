@@ -63,6 +63,11 @@ export function getCachedLyrics(key: string, now = Date.now()): { answer: Lyrics
 /** Stores an answer for 20 minutes; a new answer starts with no offset. */
 export function cacheLyrics(key: string, mediaId: string, answer: LyricsAnswer | null, now = Date.now()): void {
 	entries.delete(key);
+	// entries are kept in the order they expire: what is past its time leaves now, not when somebody asks for it again
+	for (const [old, entry] of entries) {
+		if (entry.expiresAtMs > now) break;
+		entries.delete(old);
+	}
 	if (entries.size >= MAX_CACHED_TRACKS) entries.delete(entries.keys().next().value!);
 	entries.set(key, { mediaId, answer, expiresAtMs: now + LYRICS_CACHE_TTL_MS, offsetMs: 0 });
 }

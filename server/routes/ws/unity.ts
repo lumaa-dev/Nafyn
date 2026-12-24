@@ -4,6 +4,7 @@
 import { verifyAuthToken } from "../../utils/jwt";
 import { labelUserAgent } from "../../utils/userAgent";
 import { getUnitySettings } from "../../core/unitySettings";
+import { guardSocket } from "../../utils/socketGuard";
 import {
     getSnapshot,
     registerConnection,
@@ -40,8 +41,17 @@ interface PeerContext {
     windowCount: number
 }
 
+interface SocketState {
+    unity?: PeerContext,
+    closed?: boolean,
+    stopGuard?: () => void
+}
+
 export default defineWebSocketHandler({
     async open(peer) {
+        const socketState = peer.context as SocketState;
+        socketState.stopGuard = guardSocket(peer);
+
         // Unity's live registry is in-process only (see server/utils/unityRegistry.ts) - an operator running
         // more than one Nitro instance behind a load balancer should turn this off explicitly rather than
         // have it silently half-work depending on which instance a given device lands on.
@@ -77,6 +87,10 @@ export default defineWebSocketHandler({
             peer.close(4002, "Nafyn Unity is turned off for this account");
             return;
         }
+
+        // the device may have gone away during the awaits above. close() has already run then, so registering it now
+        // would leave a dead device (and its timer) in the registry for good, counting against the socket limit
+        if (socketState.closed) return;
 
         // a browser tab left reconnecting in a loop, or something hostile, must not pile up sockets (each one
         // carries a timer and a place in the registry)
@@ -166,6 +180,9 @@ export default defineWebSocketHandler({
     },
 
     close(peer) {
+        const socketState = peer.context as SocketState;
+        socketState.closed = true;
+        socketState.stopGuard?.();
         const ctx = peer.context.unity as PeerContext | undefined;
         if (!ctx) return;
         clearInterval(ctx.heartbeat);

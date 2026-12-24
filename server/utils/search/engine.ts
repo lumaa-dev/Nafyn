@@ -1,4 +1,4 @@
-// The search pipeline: normalize -> recall -> prescore -> filter -> cover check -> rank.
+// The import matcher (core/trackResolve.ts; the search page uses musicbrainzSearch.ts instead): normalize -> recall -> prescore -> filter -> cover check -> rank.
 //
 //   recall      ONE boosted Lucene query per kind (phrase ^10, all words ^5, one-edit fuzzy and alias fallbacks,
 //               every reading of the text OR-ed together, see `primaryQuery`). More angles (artist ids, kana,
@@ -39,12 +39,8 @@ export interface SearchDeps {
     repo: Pick<MusicBrainzRepository, "request">,
     cover: Pick<CoverArtChecker, "hasFront">,
     config: SearchConfig,
-    log?: (message: string) => void,
-    /** Every release-group / recording MusicBrainz answered with, for the local index. Must not throw. */
-    onEntities?: (entities: SearchEntities) => void
+    log?: (message: string) => void
 }
-
-export type SearchEntities = { kind: "album", entities: RawReleaseGroup[] } | { kind: "track", entities: RawRecording[] };
 
 export interface SearchPage {
     results: SearchResult[],
@@ -388,7 +384,6 @@ class Pipeline {
             if (this.kind === "album" && source !== "recording-release") {
                 started.push(this.request<ReleaseGroupSearch>("/release-group", query, limit, offset).then((response) => () => {
                     let found = 0;
-                    if (response?.["release-groups"]?.length) this.deps.onEntities?.({ kind: "album", entities: response["release-groups"] });
                     for (const group of response?.["release-groups"] ?? []) {
                         this.add(pool, this.candidateFromGroup(group, source));
                         found++;
@@ -398,7 +393,6 @@ class Pipeline {
             } else {
                 started.push(this.request<RecordingSearch>("/recording", query, limit, offset).then((response) => () => {
                     let found = 0;
-                    if (response?.recordings?.length) this.deps.onEntities?.({ kind: "track", entities: response.recordings });
                     for (const recording of response?.recordings ?? []) {
                         if (this.kind === "track") {
                             this.add(pool, this.candidateFromRecording(recording, source));
@@ -1052,18 +1046,6 @@ class Pipeline {
         return dedupe(results, this.kind, this.config);
     }
 
-    /** The same scoring over entities already held locally. Nobody is the best result of an incomplete list. */
-    async rankLocal(entities: Array<RawReleaseGroup | RawRecording>): Promise<SearchResult[]> {
-        if (this.interpretations.length === 0) return [];
-        const pool = new Map<string, Candidate>();
-        for (const entity of entities) {
-            this.add(pool, this.kind === "album"
-                ? this.candidateFromGroup(entity as RawReleaseGroup, "local")
-                : this.candidateFromRecording(entity as RawRecording, "local"));
-        }
-        return this.ranked(await this.evaluateAll(pool));
-    }
-
     private toResult(entry: Scored): SearchResult {
         const { candidate } = entry;
         const best = candidate.qualifying[0]!;
@@ -1236,9 +1218,4 @@ export async function searchAlbums(input: SearchInput, deps: SearchDeps, limit =
 
 export async function searchTracks(input: SearchInput, deps: SearchDeps, limit = 20, offset = 0): Promise<SearchPage> {
     return search("track", input, deps, limit, offset);
-}
-
-/** Ranks release-groups / recordings from the local index exactly like MusicBrainz' answers, with no request to it. */
-export function rankStored(kind: "album" | "track", input: SearchInput, entities: Array<RawReleaseGroup | RawRecording>, deps: SearchDeps): Promise<SearchResult[]> {
-    return new Pipeline(kind, input, deps).rankLocal(entities);
 }

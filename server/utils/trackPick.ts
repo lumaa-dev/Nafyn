@@ -123,7 +123,7 @@ export function pickIsrcRecording(recordings: IsrcRecording[], track: DescribedT
 // ---------------------------------------------------------------- search fallback: take it or leave it
 
 export interface AcceptOptions {
-    /** What a result needs on its own, without a length to back it (the search page's `bestResult` bar). */
+    /** What a result needs on its own, without a length to back it. */
     minScore: number,
     /** What a result needs when its length agrees with the described one within 3 s. */
     durationMinScore: number

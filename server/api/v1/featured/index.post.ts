@@ -6,6 +6,7 @@ import { notifyFeaturedTrack } from "~~/server/core/notifications";
 import { getPermissionsById } from "~~/server/core/users";
 import { hasPermission, Permission } from "~~/server/entity/Permission";
 import { featuredBannerFilePath, saveFeaturedBanner, validateFeaturedBanner } from "~~/server/utils/featuredBanner";
+import { readMultipartForm } from "~~/server/utils/requestBody";
 
 defineRouteMeta({
     openAPI: {
@@ -58,7 +59,7 @@ export default defineEventHandler(async (event) => {
     let rawTitle: unknown;
     let image: Buffer | null = null;
     if ((getHeader(event, "content-type") ?? "").includes("multipart/form-data")) {
-        const form = await readMultipartFormData(event) ?? [];
+        const form = await readMultipartForm(event) ?? [];
         const field = (name: string) => form.find((part) => part.name === name && !part.filename)?.data.toString("utf8");
         rawMediaId = field("mediaId");
         rawTitle = field("title");

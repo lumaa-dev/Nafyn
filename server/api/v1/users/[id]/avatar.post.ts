@@ -1,6 +1,7 @@
 import { getUserById, updateUser, getPermissionsById, getOwnerId } from "~~/server/core/users";
 import { canManageUser } from "~~/server/entity/Permission";
 import { saveAvatar } from "~~/server/utils/avatar";
+import { readMultipartForm } from "~~/server/utils/requestBody";
 
 defineRouteMeta({
     openAPI: {
@@ -85,7 +86,7 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 401, statusMessage: "Unsufficient permissions" });
     }
 
-    const form = await readMultipartFormData(event);
+    const form = await readMultipartForm(event);
     const file = form?.find((part) => part.name === "avatar");
     if (!file?.data?.length) {
         throw createError({ statusCode: 400, statusMessage: "Missing `avatar` file" });

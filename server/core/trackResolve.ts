@@ -9,7 +9,7 @@ import { acceptSearchResult, pickIsrcRecording, searchForms, type DescribedTrack
 const ISRC_PATTERN = /^[A-Z]{2}[A-Z0-9]{3}\d{2}\d{5}$/;
 
 // a search result whose length agrees with the described one within 3 s is believed from this relevance on, below
-// the search page's `bestResult` bar: the length is independent evidence the page doesn't have
+// the bar it has to clear without one (`bestResultMinScore`): the length is independent evidence
 const IMPORT_DURATION_MIN_SCORE = 0.7;
 const SEARCH_RESULTS_CONSIDERED = 5;
 
@@ -33,7 +33,7 @@ export function usableIsrc(raw: string | null | undefined): string | null {
 
 let importDeps: SearchDeps | null = null;
 
-// the search page's engine, minus its "Digital Media release only" filter: a track someone has in a streaming
+// the matcher, minus its "Digital Media release only" filter: a track someone has in a streaming
 // playlist exists digitally, whatever formats MusicBrainz happens to list. One stable object, the engine caches per config.
 function getImportSearchDeps(): SearchDeps {
     if (!importDeps) {

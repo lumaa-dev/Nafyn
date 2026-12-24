@@ -56,16 +56,38 @@ describe("CJK is not transliterated", () => {
         const n = normalizeText("宇多田ヒカル", config);
         expect(n.words).toEqual([]);
         expect(n.cjk).toBe("宇多田ひかる");
+        // Thai has no spaces between words either
+        expect(normalizeText("ประเทศไทย", config).words).toEqual([]);
         expect(normalizeText("精选", config).cjk).toBe("精选");
         expect(normalizeText("방탄소년단", config).cjk).toBe("방탄소년단");
     });
 
-    test("the original text is kept for display", () => {
-        expect(normalizeText("宇多田ヒカル", config).original).toBe("宇多田ヒカル");
-    });
-
     test("Han is never folded onto kana or Latin", () => {
         expect(text("宇多田")).not.toBe(text("utada"));
+    });
+});
+
+describe("tokenization per script", () => {
+    const n = (value: string) => normalizeText(value, config);
+
+    test("Latin, Cyrillic and Greek are word tokens", () => {
+        expect(n("Dark Side Moon").words).toEqual(["dark", "side", "moon"]);
+        expect(n("Группа крови").words).toEqual(["группа", "крови"]);
+        expect(n("Σωκράτης Μάλαμας").words).toEqual(["σωκρατησ", "μαλαμασ"]);
+    });
+
+    test("digits are word tokens", () => {
+        expect(n("Apollo 440").words).toEqual(["apollo", "440"]);
+    });
+
+    test("spaces inside CJK text do not matter", () => {
+        expect(n("宇多田 ヒカル").cjk).toBe(n("宇多田ヒカル").cjk);
+    });
+
+    test("mixed scripts split into words and a CJK run", () => {
+        const t = n("Utada 宇多田ヒカル");
+        expect(t.words).toEqual(["utada"]);
+        expect(t.cjk).toBe("宇多田ひかる");
     });
 });
 
@@ -126,7 +148,6 @@ describe("junk", () => {
         for (const raw of ["Song (Official Video)", "Song [Official Music Video]", "Song - Official Audio", "Song (Lyrics)", "Song (HD)", "Song | Official Video", "Song (Official Lyric Video) [4K]"]) {
             expect(text(raw)).toBe("song");
         }
-        expect(text("Video Killed the Radio Star")).toBe(text("Video Killed the Radio Star"));
         expect(normalizeText("Video Killed the Radio Star", config).words).toContain("video");
     });
 

@@ -1,6 +1,7 @@
 // serves the rendered highlight-reel MP4.
 import { createReadStream, statSync } from "node:fs";
 import { getYearSnapshot } from "~~/server/core/insightsSnapshot";
+import { streamResponse } from "~~/server/utils/streamResponse";
 import { reelFilePath } from "~~/server/core/insightsReel";
 import { parseYear } from "~~/server/utils/insightsPeriod";
 import { requireAuthTokenAllowQuery } from "~~/server/utils/requireAuth";
@@ -49,5 +50,5 @@ export default defineEventHandler(async (event) => {
     // personal media; must not be held by a shared cache
     setResponseHeader(event, "Cache-Control", "private, no-store");
 
-    return sendStream(event, createReadStream(path));
+    return streamResponse(event, createReadStream(path));
 });

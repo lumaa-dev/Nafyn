@@ -5,6 +5,7 @@
 // - the definition of an SSRF sink. Hence an explicit host allowlist (there is NO default: a caller must say where
 // pictures may come from), https only, redirects followed by hand with every hop re-checked, a size cap and a timeout.
 import { readFile } from "node:fs/promises";
+import { discardBody, readBodyUpTo } from "../upstreamBody";
 import { type Image, createCanvas, loadImage as skiaLoadImage } from "@napi-rs/canvas";
 
 export interface RemoteImageOptions {
@@ -53,6 +54,7 @@ export async function fetchImageBytes(rawUrl: string, options: RemoteImageOption
             return null;
         }
 
+        if (!response.ok) discardBody(response);
         if (response.status >= 300 && response.status < 400) {
             const location = response.headers.get("location");
             if (!location) return null;
@@ -67,12 +69,12 @@ export async function fetchImageBytes(rawUrl: string, options: RemoteImageOption
         }
 
         if (!response.ok) return null;
-        if (!(response.headers.get("content-type") ?? "").startsWith("image/")) return null;
-        const declared = Number(response.headers.get("content-length") ?? 0);
-        if (declared > maxBytes) return null;
-
-        const bytes = Buffer.from(await response.arrayBuffer());
-        return bytes.length > 0 && bytes.length <= maxBytes ? bytes : null;
+        if (!(response.headers.get("content-type") ?? "").startsWith("image/")) {
+            discardBody(response);
+            return null;
+        }
+        const bytes = await readBodyUpTo(response, maxBytes);
+        return bytes && bytes.byteLength > 0 ? Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null;
     }
     return null;
 }

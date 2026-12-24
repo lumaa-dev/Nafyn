@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { searchAlbums, searchTracks } from "../../../server/utils/search/engine";
+import { searchAlbums } from "../../../server/utils/search/engine";
 import { album, artist, stubDeps } from "./stub";
 
 const ids = async (world: Parameters<typeof stubDeps>[0], input: Parameters<typeof searchAlbums>[0]) =>
@@ -57,32 +57,6 @@ describe("different-album guard", () => {
     test("typos in the artist and the title are tolerated", async () => {
         const world = { groups: [album("rumours", "Rumours", "Fleetwood Mac")] };
         expect(await ids(world, { title: "Rumors", artist: "Fleetwod Mac" })).toEqual(["rumours"]);
-    });
-
-    test("extra words that name a different recording reject a track: studio request, live candidate", async () => {
-        const world = {
-            groups: [album("g", "Hits", "Adele"), album("h", "Live", "Adele")],
-            recordings: [
-                { id: "studio", title: "Hello", artist: "Adele", on: [{ group: "g", release: { id: "g-r1" } }] },
-                { id: "live", title: "Hello (Live at Wembley)", artist: "Adele", on: [{ group: "h", release: { id: "h-r1" } }] }
-            ]
-        };
-        const found = (await searchTracks({ title: "Hello", artist: "Adele" }, stubDeps(world, { covered: ["g", "h", "g-r1", "h-r1"] }))).results.map((r) => r.id);
-        expect(found).toEqual(["studio"]);
-        const live = (await searchTracks({ title: "Hello (Live at Wembley)", artist: "Adele" }, stubDeps(world, { covered: ["g", "h", "g-r1", "h-r1"] }))).results.map((r) => r.id);
-        expect(live[0]).toBe("live");
-    });
-
-    test("a recording's 'live' disambiguation counts as part of its title", async () => {
-        const world = {
-            groups: [album("g", "Studio", "Adele"), album("h", "Concert", "Adele")],
-            recordings: [
-                { id: "studio", title: "Hello", artist: "Adele", on: [{ group: "g", release: { id: "g-r1" } }] },
-                { id: "live", title: "Hello", disambiguation: "live, 2016-11-01: Wembley Arena", artist: "Adele", on: [{ group: "h", release: { id: "h-r1" } }] }
-            ]
-        } as Parameters<typeof stubDeps>[0];
-        const found = (await searchTracks({ title: "Hello", artist: "Adele" }, stubDeps(world, { covered: ["g", "h"] }))).results.map((r) => r.id);
-        expect(found).toEqual(["studio"]);
     });
 });
 

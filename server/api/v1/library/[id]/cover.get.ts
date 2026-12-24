@@ -7,6 +7,7 @@ import { createReadStream, existsSync } from "node:fs";
 import { verifyAuthToken } from "~~/server/utils/jwt";
 import { findPlayableEntry, getMediaId } from "~~/server/core/library";
 import { isCustomCoverInPublicPlaylist } from "~~/server/core/playlists";
+import { streamResponse } from "~~/server/utils/streamResponse";
 import { mediaCoverFilePath } from "~~/server/utils/mediaCover";
 
 defineRouteMeta({
@@ -68,5 +69,5 @@ export default defineEventHandler(async (event) => {
 
     setResponseHeader(event, "Content-Type", "image/webp");
     setResponseHeader(event, "Cache-Control", "private, max-age=3600");
-    return sendStream(event, createReadStream(path));
+    return streamResponse(event, createReadStream(path));
 });

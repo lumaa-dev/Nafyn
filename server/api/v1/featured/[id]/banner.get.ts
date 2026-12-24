@@ -1,5 +1,6 @@
 import { createReadStream, existsSync } from "node:fs";
 import { getFeaturedById } from "~~/server/core/featured";
+import { streamResponse } from "~~/server/utils/streamResponse";
 import { featuredBannerFilePath } from "~~/server/utils/featuredBanner";
 import { requireAuthTokenAllowQuery } from "~~/server/utils/requireAuth";
 import { assertUuid } from "~~/server/utils/ids";
@@ -32,5 +33,5 @@ export default defineEventHandler(async (event) => {
     setHeader(event, "Content-Type", "image/webp");
     // a new banner is a new featured track (new id): this one never changes
     setHeader(event, "Cache-Control", "private, max-age=31536000, immutable");
-    return sendStream(event, createReadStream(path));
+    return streamResponse(event, createReadStream(path));
 });

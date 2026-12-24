@@ -7,6 +7,7 @@ import { MAX_LYRICS_LENGTH, type LyricsFormat } from "~~/server/core/mediaLyrics
 import { getPermissionsById } from "~~/server/core/users";
 import { hasPermission, Permission } from "~~/server/entity/Permission";
 import { consumeRateLimit } from "~~/server/utils/rateLimit";
+import { readMultipartForm } from "~~/server/utils/requestBody";
 
 // every import writes up to 200 MB to disk and runs ffmpeg over it - bound how fast one account can do that
 const MAX_IMPORTS = 60;
@@ -129,7 +130,7 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 429, statusMessage: "Too many imports, try again later" });
     }
 
-    const form = await readMultipartFormData(event);
+    const form = await readMultipartForm(event);
     if (!form) {
         throw createError({ statusCode: 400, statusMessage: "Expected a multipart/form-data body" });
     }

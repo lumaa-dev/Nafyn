@@ -16,7 +16,6 @@ import { pruneRecentlyPlayedOlderThan } from "~~/server/core/recentlyPlayed";
 import { getSetting } from "~~/server/core/appSettings";
 import { pruneNotifiedSubscriptions } from "~~/server/core/releaseSubscriptions";
 import { pruneFinishedImports } from "~~/server/core/imports";
-import { pruneSearchStore } from "~~/server/core/searchStore";
 import { pruneInbox, INBOX_RETENTION_DAYS } from "~~/server/core/inbox";
 import { sweepApnTokens } from "~~/server/utils/apn";
 import { sweepCoverCache } from "~~/server/utils/coverArtCache";
@@ -96,10 +95,6 @@ async function tick(): Promise<void> {
     // notifications inbox: six months is far past anything anyone scrolls back to
     const notifications = await pruneInbox(INBOX_RETENTION_DAYS);
     if (notifications > 0) console.info(`[retention] removed ${notifications} old notifications`);
-
-    // stored searches and indexed catalogue entries nobody has come back to; all of it is re-fetchable
-    const searches = await pruneSearchStore();
-    if (searches > 0) console.info(`[retention] removed ${searches} old search cache rows`);
 
     const tmpFiles = await sweepTmp();
     if (tmpFiles > 0) console.info(`[retention] removed ${tmpFiles} abandoned download temp files`);

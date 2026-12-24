@@ -1,5 +1,5 @@
 // A Discogs collection as a list of albums to import (POST /api/v1/import/discogs). Pure parsing in
-// `collectionToAlbums` (tests/discogs.test.ts); `fetchDiscogsCollection` reads the public collection API.
+// `collectionToAlbums` (tests/imports/discogs.test.ts); `fetchDiscogsCollection` reads the public collection API.
 //
 // Discogs' collection listing carries the title, the artists and the formats of each release, not its barcode (that
 // is one more call per release, against a 25-per-minute limit): albums are matched on title + artist.

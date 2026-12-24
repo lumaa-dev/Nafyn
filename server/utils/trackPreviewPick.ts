@@ -1,5 +1,5 @@
 // Which iTunes Search API result is the preview of a MusicBrainz recording. Pure: no Nitro auto-imports, so
-// `tests/trackPreview.test.ts` runs under `bun test`.
+// `tests/playback/trackPreview.test.ts` runs under `bun test`.
 
 import { matchKey } from "./soulseekText";
 import { levenshteinRatio } from "./search/similarity";

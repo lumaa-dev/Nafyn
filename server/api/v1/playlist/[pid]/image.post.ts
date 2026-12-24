@@ -1,5 +1,6 @@
 import { getPlaylistById, updatePlaylist } from "~~/server/core/playlists";
 import { savePlaylistImage } from "~~/server/utils/playlistImage";
+import { readMultipartForm } from "~~/server/utils/requestBody";
 
 defineRouteMeta({
     openAPI: {
@@ -90,7 +91,7 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 403, statusMessage: "Only the playlist owner can change its image" });
     }
 
-    const form = await readMultipartFormData(event);
+    const form = await readMultipartForm(event);
     const file = form?.find((part) => part.name === "image");
     if (!file?.data?.length) {
         throw createError({ statusCode: 400, statusMessage: "Missing `image` file" });

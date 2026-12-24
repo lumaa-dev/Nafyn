@@ -5,7 +5,7 @@
 //
 // Hand-written forward and backward passes: Nafyn runs on Node/Bun in an alpine image, where a native
 // tensor library is a heavy, fragile dependency, and these models are small (a few thousand parameters).
-// tests/recommender/nn.test.ts checks every gradient against finite differences.
+// tests/recommender/bandit.test.ts checks every gradient against finite differences.
 import { type Rng, sigmoid } from "../math";
 
 export interface DiffModel {

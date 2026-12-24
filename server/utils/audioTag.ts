@@ -6,6 +6,8 @@ if (ffmpegPath) {
     ffmpeg.setFfmpegPath(ffmpegPath);
 }
 
+const REMUX_TIMEOUT_MS = 5 * 60_000;
+
 export interface AudioTags {
     title: string,
     artist: string,
@@ -53,9 +55,14 @@ export function tagAudioFile(inputPath: string, outputPath: string, tags: AudioT
         if (tags.date) command.outputOptions("-metadata", `date=${tags.date.toISOString().slice(0, 10)}`);
         if (tags.label) command.outputOptions("-metadata", `publisher=${tags.label}`);
 
+        // a remux takes seconds; one that hangs on a broken file would hold the download queue forever
+        const timer = setTimeout(() => {
+            command.kill("SIGKILL");
+            reject(new Error("Writing the audio tags took too long"));
+        }, REMUX_TIMEOUT_MS);
         command
-            .on("error", reject)
-            .on("end", () => resolve())
+            .on("error", (error) => { clearTimeout(timer); reject(error); })
+            .on("end", () => { clearTimeout(timer); resolve(); })
             .save(outputPath);
     });
 }

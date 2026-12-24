@@ -8,6 +8,7 @@
 // the server's job is strictly: who is master, what did they last report, and grace-period timing.
 import type { Peer } from "crossws";
 import { nowPlayingEnd, nowPlayingOnState } from "./apn";
+import { isSocketBusy } from "./socketGuard";
 
 export type UnityStatus = "active" | "grace" | "empty";
 
@@ -56,9 +57,13 @@ function safeSend(peer: Peer, payload: string): void {
     }
 }
 
-function broadcastToSlaves(session: UnitySession, message: unknown): void {
+// `replaceable`: the next message says the same thing newer (the once-a-second state, which carries the whole
+// queue). A device that isn't keeping up skips it, instead of having one more copy queued in memory every second.
+function broadcastToSlaves(session: UnitySession, message: unknown, replaceable = false): void {
+    if (session.slaves.size === 0) return;
     const payload = JSON.stringify(message);
     for (const { peer } of session.slaves.values()) {
+        if (replaceable && isSocketBusy(peer)) continue;
         safeSend(peer, payload);
     }
 }
@@ -109,6 +114,9 @@ export function claimMaster(userId: string, peer: Peer, sessionId: string, devic
 export function takeoverMaster(userId: string, peer: Peer, sessionId: string, deviceLabel: string): void {
     const session = getOrCreateSession(userId);
     const previous = session.master;
+    // in its grace period, the previous master is a socket that already closed: there is no close event left that
+    // would ever take it out of the slaves again
+    const previousConnected = session.status !== "grace";
 
     if (session.graceTimer) clearTimeout(session.graceTimer);
     session.graceTimer = null;
@@ -118,14 +126,8 @@ export function takeoverMaster(userId: string, peer: Peer, sessionId: string, de
     session.slaves.delete(peer);
     broadcastToSlaves(session, { type: "master-changed", youAreMaster: false, deviceLabel });
 
-    if (previous && previous.peer !== peer) {
-        // `previous` can be a stale reference to an already-closed socket when the takeover happens during
-        // its own grace period - sending to it is best-effort, not a correctness requirement
-        try {
-            previous.peer.send(JSON.stringify({ type: "master-changed", youAreMaster: false, deviceLabel }));
-        } catch {
-            // ignore
-        }
+    if (previous && previous.peer !== peer && previousConnected) {
+        safeSend(previous.peer, JSON.stringify({ type: "master-changed", youAreMaster: false, deviceLabel }));
         session.slaves.set(previous.peer, previous);
     }
 
@@ -144,7 +146,7 @@ export function applyState(userId: string, peer: Peer, state: unknown): void {
     if (!session || session.master?.peer !== peer) return;
 
     session.lastState = state;
-    broadcastToSlaves(session, { type: "state", state });
+    broadcastToSlaves(session, { type: "state", state }, true);
 
     // Apple devices that aren't connected (or are asleep) follow along through APNs Now Playing pushes;
     // apn.ts filters this ~1/s stream down to the changes worth a push

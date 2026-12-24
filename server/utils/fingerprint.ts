@@ -5,8 +5,6 @@
 // (utils/acoustidMatch.ts: score threshold, duration tolerance, ranking, merged-MBID and title/artist handling)
 // instead of looking for one ID in the answer. No AcoustID UUID, tag, database column or user-supplied length is
 // an input - AcoustID IDs in particular are routinely stale or wrong.
-import fpcalc from "fpcalc";
-import type { FpcalcResult } from "fpcalc";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -33,9 +31,10 @@ const DURATION_DISAGREEMENT_SECONDS = 2;
 const VENDORED_FPCALC = join(process.cwd(), "vendor", "fpcalc", "fpcalc");
 const FPCALC_COMMAND = process.env.FPCALC_PATH || (existsSync(VENDORED_FPCALC) ? VENDORED_FPCALC : "fpcalc");
 
-// the `fpcalc` package doesn't attach an `error` listener to its child process, so a
-// missing binary (ENOENT) surfaces as an unhandled event instead of a rejected promise.
-// Probe with `execFile`, which reports ENOENT through its callback, before ever calling it.
+// a broken file must not keep fpcalc (and with it the download queue) busy forever
+const FPCALC_TIMEOUT_MS = 2 * 60_000;
+
+// probed once, so a missing binary is reported as what it is
 let fpcalcAvailable: Promise<boolean> | null = null;
 
 function checkFpcalcAvailable(): Promise<boolean> {
@@ -52,6 +51,19 @@ interface AcoustIdResponse {
     results?: AcoustIdResult[]
 }
 
+export interface FpcalcResult {
+    // seconds
+    duration: number,
+    fingerprint: string
+}
+
+// fpcalc answers `DURATION=213` and `FINGERPRINT=AQAD...`, one per line
+export function parseFpcalcOutput(output: string): FpcalcResult | null {
+    const duration = Number(/^DURATION=([\d.]+)/m.exec(output)?.[1]);
+    const fingerprint = /^FINGERPRINT=(\S+)/m.exec(output)?.[1];
+    return fingerprint ? { duration: Number.isFinite(duration) ? duration : 0, fingerprint } : null;
+}
+
 export async function computeFingerprint(filePath: string): Promise<FpcalcResult> {
     const available = await checkFpcalcAvailable();
     if (!available) {
@@ -59,9 +71,11 @@ export async function computeFingerprint(filePath: string): Promise<FpcalcResult
     }
 
     return new Promise((resolve, reject) => {
-        fpcalc(filePath, { command: FPCALC_COMMAND }, (err, result) => {
-            if (err) return reject(err);
-            resolve(result);
+        execFile(FPCALC_COMMAND, [filePath], { timeout: FPCALC_TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: 16 * 1024 * 1024 }, (err, stdout) => {
+            if (err) return reject(new Error("fpcalc failed", { cause: err }));
+            const result = parseFpcalcOutput(stdout);
+            if (result) resolve(result);
+            else reject(new Error("fpcalc returned no fingerprint"));
         });
     });
 }

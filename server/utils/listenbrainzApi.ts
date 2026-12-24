@@ -1,5 +1,5 @@
 // ListenBrainz' core API (https://listenbrainz.readthedocs.io/en/latest/users/api/core.html): validate-token and
-// submit-listens, for scrobbling. Pure: no Nitro auto-imports, so `tests/listenbrainz.test.ts` runs under
+// submit-listens, for scrobbling. Pure: no Nitro auto-imports, so `tests/playback/listenbrainz.test.ts` runs under
 // `bun test` - the network calls take their token and fetch from the caller.
 //
 // A user connects with the user token from https://listenbrainz.org/settings/: no API key or secret on the

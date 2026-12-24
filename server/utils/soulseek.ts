@@ -15,6 +15,7 @@ import { dirname, extname, resolve, sep } from "node:path";
 import { ensureDir } from "./ensureDir";
 import { soulseekQueryText } from "./soulseekText";
 import { cancellableDelay } from "./requestCancel";
+import { discardBody } from "./upstreamBody";
 
 export interface SlskSearchResult {
     user: string,
@@ -36,6 +37,11 @@ const STALL_TIMEOUT_MS = 60_000;
 // (or a transfer slskd stopped reporting on) used to keep this request polling forever
 const NO_PROGRESS_TIMEOUT_MS = 10 * 60 * 1000;
 const MAX_CONSECUTIVE_POLL_FAILURES = 60;
+
+// an slskd that hangs must not hold the pipeline (one download at a time, instance-wide). It answers a read at once,
+// but an enqueue only once the peer has answered it.
+const READ_TIMEOUT_MS = 30_000;
+const WRITE_TIMEOUT_MS = 120_000;
 
 export interface DownloadProgress {
     bytesDownloaded: number,
@@ -81,10 +87,12 @@ async function getToken(): Promise<string> {
     const res = await fetch(`${host}/api/v0/session`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify({ username, password }),
+        signal: AbortSignal.timeout(READ_TIMEOUT_MS)
     });
 
     if (!res.ok) {
+        discardBody(res);
         throw new Error(`Failed to authenticate with slskd (status ${res.status})`);
     }
 
@@ -99,6 +107,7 @@ async function slskdFetch(path: string, init: RequestInit = {}, retry = true): P
     const token = await getToken();
 
     const res = await fetch(`${host}${path}`, {
+        signal: AbortSignal.timeout(init.method ? WRITE_TIMEOUT_MS : READ_TIMEOUT_MS),
         ...init,
         headers: {
             ...(init.body ? { "Content-Type": "application/json" } : {}),
@@ -106,6 +115,9 @@ async function slskdFetch(path: string, init: RequestInit = {}, retry = true): P
             ...init.headers
         }
     });
+
+    // every caller only looks at the status of a failed answer
+    if (!res.ok) discardBody(res);
 
     if (res.status === 401 && retry) {
         tokenState = null;
@@ -225,6 +237,7 @@ async function runSearch(query: string, searchText: string, timeoutMs: number): 
     if (!startRes.ok) {
         throw new Error(`Failed to start Soulseek search (status ${startRes.status})`);
     }
+    discardBody(startRes);
 
     const deadline = Date.now() + timeoutMs + 5000;
     while (Date.now() < deadline) {
@@ -357,7 +370,7 @@ async function pruneEmptyDirs(dir: string, downloadsRoot: string): Promise<void>
 }
 
 async function removeTransferRecord(user: string, transferId: string): Promise<void> {
-    await slskdFetch(`/api/v0/transfers/downloads/${encodeURIComponent(user)}/${transferId}?remove=true`, { method: "DELETE" }).catch(() => {});
+    await slskdFetch(`/api/v0/transfers/downloads/${encodeURIComponent(user)}/${transferId}?remove=true`, { method: "DELETE" }).then(discardBody, () => {});
 }
 
 // takes everything this download put in slskd out again: its transfer record, the finished file when there is one
@@ -503,12 +516,12 @@ async function runDownload(
         if (current.state.includes("Completed")) break;
 
         if (stalledSinceMs !== null && now - stalledSinceMs >= STALL_TIMEOUT_MS) {
-            await slskdFetch(`/api/v0/transfers/downloads/${encodeURIComponent(file.user)}/${transfer.id}?remove=true`, { method: "DELETE" }).catch(() => {});
+            await removeTransferRecord(file.user, transfer.id);
             throw new Error(`Soulseek transfer from ${file.user} stalled at 0 bytes for over ${STALL_TIMEOUT_MS / 1000}s`);
         }
 
         if (stalledSinceMs === null && now - lastProgressMs >= NO_PROGRESS_TIMEOUT_MS) {
-            await slskdFetch(`/api/v0/transfers/downloads/${encodeURIComponent(file.user)}/${transfer.id}?remove=true`, { method: "DELETE" }).catch(() => {});
+            await removeTransferRecord(file.user, transfer.id);
             throw new Error(`Soulseek transfer from ${file.user} made no progress for over ${NO_PROGRESS_TIMEOUT_MS / 1000}s`);
         }
     }

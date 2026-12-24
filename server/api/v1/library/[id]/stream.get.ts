@@ -1,10 +1,12 @@
 // serves an owned track's audio file with HTTP Range support, so <audio> can progressively buffer instead of downloading the whole file upfront
-import { createReadStream } from "node:fs";
+import type { H3Event } from "h3";
+import { createReadStream, type ReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { extname } from "node:path";
 import { findPlayableEntry } from "~~/server/core/library";
 import { verifyAuthToken } from "~~/server/utils/jwt";
 import { beginStream } from "~~/server/utils/activity";
+import { streamResponse } from "~~/server/utils/streamResponse";
 import { getSeekableCopy } from "~~/server/utils/seekableAudio";
 
 const MIME_TYPES: Record<string, string> = {
@@ -38,6 +40,16 @@ async function playableEntry(userId: string, mediaId: string) {
         accessCache.delete(key);
     }
     return entry;
+}
+
+// while the response is open, background jobs hold back (utils/activity.ts)
+async function sendAudio(event: H3Event, file: ReadStream): Promise<void> {
+    const endStream = beginStream();
+    try {
+        await streamResponse(event, file);
+    } finally {
+        endStream();
+    }
 }
 
 defineRouteMeta({
@@ -173,10 +185,6 @@ export default defineEventHandler(async (event) => {
         if (copy) ({ path: filePath, size: fileSize, mime } = copy);
     }
 
-    // while the response is open, background jobs hold back (utils/activity.ts); closed by the socket ending, however it ends
-    const endStream = beginStream();
-    event.node.res.once("close", endStream);
-
     setResponseHeader(event, "Accept-Ranges", "bytes");
     setResponseHeader(event, "Content-Type", mime);
     setResponseHeader(event, "Cache-Control", "private, max-age=3600");
@@ -184,7 +192,7 @@ export default defineEventHandler(async (event) => {
     const range = getHeader(event, "Range");
     if (!range) {
         setResponseHeader(event, "Content-Length", fileSize);
-        return sendStream(event, createReadStream(filePath));
+        return sendAudio(event, createReadStream(filePath));
     }
 
     const match = /bytes=(\d*)-(\d*)/.exec(range);
@@ -208,5 +216,5 @@ export default defineEventHandler(async (event) => {
     setResponseHeader(event, "Content-Range", `bytes ${start}-${end}/${fileSize}`);
     setResponseHeader(event, "Content-Length", end - start + 1);
 
-    return sendStream(event, createReadStream(filePath, { start, end }));
+    return sendAudio(event, createReadStream(filePath, { start, end }));
 });

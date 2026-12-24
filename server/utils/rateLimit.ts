@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { promises as dns } from "node:dns";
 import { normalizeIp } from "./clientIp";
 
@@ -36,12 +37,21 @@ function sweep(now: number): void {
     }
 }
 
+// SECURITY: a key can contain an attempted username, which is as long as whoever sent it likes. The cap above counts
+// buckets, not bytes, so a flood of long names could still fill the memory: past a sane length only a hash is kept.
+const MAX_KEY_LENGTH = 200;
+
+function bucketKey(key: string): string {
+    return key.length <= MAX_KEY_LENGTH ? key : `sha256:${createHash("sha256").update(key).digest("hex")}`;
+}
+
 export interface RateLimitResult {
     allowed: boolean,
     retryAfterSeconds: number
 }
 
-export function consumeRateLimit(key: string, max: number, windowMs: number): RateLimitResult {
+export function consumeRateLimit(rawKey: string, max: number, windowMs: number): RateLimitResult {
+    const key = bucketKey(rawKey);
     const now = Date.now();
     sweep(now);
 
@@ -64,7 +74,7 @@ export function consumeRateLimit(key: string, max: number, windowMs: number): Ra
 // run first and only count when they fail (see Subsonic token auth).
 export function peekRateLimit(key: string, max: number): RateLimitResult {
     const now = Date.now();
-    const bucket = buckets.get(key);
+    const bucket = buckets.get(bucketKey(key));
     if (!bucket || bucket.expiresAt <= now || bucket.count < max) {
         return { allowed: true, retryAfterSeconds: 0 };
     }
@@ -73,7 +83,7 @@ export function peekRateLimit(key: string, max: number): RateLimitResult {
 
 // clears a key's attempts, used after a successful login so honest typos don't linger
 export function resetRateLimit(key: string): void {
-    buckets.delete(key);
+    buckets.delete(bucketKey(key));
 }
 
 // resolved whitelist domains -> IPs, so a DNS lookup doesn't run on every single request (and so a DNS

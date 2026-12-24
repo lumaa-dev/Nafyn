@@ -1,5 +1,6 @@
 import { getUserById, updateUser } from "~~/server/core/users";
 import { saveAvatar } from "~~/server/utils/avatar";
+import { readMultipartForm } from "~~/server/utils/requestBody";
 
 defineRouteMeta({
     openAPI: {
@@ -63,7 +64,7 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 404, statusMessage: "User not found" });
     }
 
-    const form = await readMultipartFormData(event);
+    const form = await readMultipartForm(event);
     const file = form?.find((part) => part.name === "avatar");
     if (!file?.data?.length) {
         throw createError({ statusCode: 400, statusMessage: "Missing `avatar` file" });

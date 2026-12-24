@@ -73,6 +73,8 @@ export interface RepositoryOptions {
     lookupTtlMs: number,
     notFoundTtlMs: number,
     maxCacheEntries: number,
+    /** What the cached answers may add up to, in characters of JSON. A release browse alone can be several MB. */
+    maxCacheChars: number,
     now: () => number,
     sleep: (ms: number) => Promise<void>
 }
@@ -106,13 +108,15 @@ export const DEFAULT_REPOSITORY_OPTIONS: Omit<RepositoryOptions, "userAgent"> = 
     lookupTtlMs: 15 * 60_000,
     notFoundTtlMs: 5 * 60_000,
     maxCacheEntries: 800,
+    maxCacheChars: 64 * 1024 * 1024,
     now: () => Date.now(),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 };
 
 interface CacheEntry {
     expires: number,
-    value?: unknown,
+    /** The answer as JSON text: several times smaller in memory than the objects, and every caller gets its own copy. */
+    json?: string,
     notFound?: boolean
 }
 
@@ -185,7 +189,8 @@ export function currentMusicBrainzContext(): MusicBrainzContext {
 export class MusicBrainzRepository {
     private readonly options: RepositoryOptions;
     private readonly cache = new Map<string, CacheEntry>();
-    private readonly inFlight = new Map<string, { promise: Promise<unknown>, ticket: QueueTicket }>();
+    private cachedChars = 0;
+    private readonly inFlight = new Map<string, { promise: Promise<string>, ticket: QueueTicket }>();
 
     // shared by every caller of this repository
     private readonly queue: MusicBrainzQueue;
@@ -253,7 +258,7 @@ export class MusicBrainzRepository {
             this.cache.delete(url);
             this.cache.set(url, cached);
             if (cached.notFound) throw new MusicBrainzError("MusicBrainz: not found", 404);
-            return structuredClone(cached.value);
+            return JSON.parse(cached.json!);
         }
 
         const context = currentMusicBrainzContext();
@@ -264,8 +269,9 @@ export class MusicBrainzRepository {
             const ticket: QueueTicket = { lane: context.lane, key: context.key };
             const promise = this.fetchWithRetry(url, ticket)
                 .then((value) => {
-                    this.remember(url, { expires: this.options.now() + ttlMs, value });
-                    return value;
+                    const json = JSON.stringify(value) ?? "null";
+                    this.remember(url, { expires: this.options.now() + ttlMs, json });
+                    return json;
                 })
                 .catch((error) => {
                     if (error instanceof MusicBrainzError && error.status === 404) {
@@ -278,17 +284,32 @@ export class MusicBrainzRepository {
             this.inFlight.set(url, entry);
         }
         // every caller gets its own copy: the callers edit what they receive
-        return structuredClone(await entry.promise);
+        return JSON.parse(await entry.promise);
     }
 
     private remember(url: string, entry: CacheEntry): void {
-        this.cache.delete(url);
+        this.forget(url);
+        const size = entry.json?.length ?? 0;
+        // one answer must not push out everything else
+        if (size > this.options.maxCacheChars / 4) return;
         this.cache.set(url, entry);
-        while (this.cache.size > this.options.maxCacheEntries) {
+        this.cachedChars += size;
+
+        // whatever has expired goes first, then the least recently used
+        const now = this.options.now();
+        for (const [key, cached] of this.cache) {
+            if (cached.expires <= now) this.forget(key);
+        }
+        while (this.cache.size > this.options.maxCacheEntries || this.cachedChars > this.options.maxCacheChars) {
             const oldest = this.cache.keys().next().value;
             if (oldest === undefined) break;
-            this.cache.delete(oldest);
+            this.forget(oldest);
         }
+    }
+
+    private forget(url: string): void {
+        this.cachedChars -= this.cache.get(url)?.json?.length ?? 0;
+        this.cache.delete(url);
     }
 
     /**

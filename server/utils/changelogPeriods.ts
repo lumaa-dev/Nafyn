@@ -1,5 +1,5 @@
 // How the changelog (server/data/changelog.json, Settings -> Changelog) groups commits into entries. Pure: no
-// Nitro auto-imports, so tests/changelog.test.ts runs it and scripts/changelog.ts uses it.
+// Nitro auto-imports, so tests/meta/changelog.test.ts runs it and scripts/changelog.ts uses it.
 //
 //  - one entry per day, except that days with only a few commits (fewer than FEW_COMMITS, all three projects
 //    together) are joined to the next ones into a period ("December 4-7") until it holds FEW_COMMITS or more;

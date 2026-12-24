@@ -15,6 +15,7 @@ import { fetchCoverArtResult, type CoverFetchResult } from "./coverArt";
 import { isUuid } from "./ids";
 import { coverArchiveUrl, coverOriginalUrl, COVER_SIZES, type CoverKind, type CoverSize } from "./coverUrl";
 import { ensureDir } from "./ensureDir";
+import { readBodyUpTo } from "./upstreamBody";
 
 
 const CACHE_DIR = join(process.cwd(), ".data", "art");
@@ -144,20 +145,11 @@ async function fetchIntoCache(kind: CoverKind, id: string, size: CoverSize, cach
         return false;
     }
     failures.delete(cacheKey);
-    const response = result.response;
 
-    const declared = Number(response.headers.get("content-length") ?? 0);
-    if (declared > MAX_COVER_BYTES) {
-        await response.body?.cancel().catch(() => {});
+    const bytes = await readBodyUpTo(result.response, MAX_COVER_BYTES);
+    if (!bytes) {
         remember(oversize, cacheKey, OVERSIZE_TTL_MS);
-        console.error(`[cover-art] ${cacheKey} is ${declared} bytes, over the ${MAX_COVER_BYTES} cap; serving a smaller size instead`);
-        return false;
-    }
-
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > MAX_COVER_BYTES) {
-        remember(oversize, cacheKey, OVERSIZE_TTL_MS);
-        console.error(`[cover-art] ${cacheKey} is ${bytes.byteLength} bytes, over the ${MAX_COVER_BYTES} cap; serving a smaller size instead`);
+        console.error(`[cover-art] ${cacheKey} is over the ${MAX_COVER_BYTES} byte cap; serving a smaller size instead`);
         return false;
     }
     if (bytes.byteLength === 0 || !sniffContentType(bytes)) {

@@ -7,6 +7,7 @@ import { getCachedCover } from "./coverArtCache";
 import { parseCoverArtUrl } from "./coverUrl";
 import { toArchiveCoverUrl } from "./coverUrl";
 import { mediaCoverFilePath } from "./mediaCover";
+import { readBodyUpTo } from "./upstreamBody";
 
 export interface ImageColorsResult {
     imageColors: string[],
@@ -121,10 +122,9 @@ async function loadRemoteCover(url: string): Promise<Buffer | null> {
     const res = await fetchCoverArt(url);
     if (!res) return null;
     // decoded in memory right after, so an oversized body is refused rather than buffered
-    if (Number(res.headers.get("content-length") ?? 0) > MAX_REMOTE_COVER_BYTES) return null;
     try {
-        const buffer = Buffer.from(await res.arrayBuffer());
-        return buffer.length <= MAX_REMOTE_COVER_BYTES ? buffer : null;
+        const bytes = await readBodyUpTo(res, MAX_REMOTE_COVER_BYTES);
+        return bytes ? Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null;
     } catch {
         return null;
     }

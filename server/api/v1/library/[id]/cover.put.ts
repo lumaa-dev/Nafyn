@@ -6,6 +6,7 @@ import { requireAuthToken } from "~~/server/utils/requireAuth";
 import { requireEditableMedia } from "~~/server/utils/mediaAccess";
 import { setMediaCustomCover } from "~~/server/core/library";
 import { saveMediaCover } from "~~/server/utils/mediaCover";
+import { readMultipartForm } from "~~/server/utils/requestBody";
 
 defineRouteMeta({
     openAPI: {
@@ -43,7 +44,7 @@ export default defineEventHandler(async (event) => {
     const media = await requireEditableMedia(userId, getRouterParam(event, "id"));
     const mediaId = media.id;
 
-    const form = await readMultipartFormData(event);
+    const form = await readMultipartForm(event);
     const file = form?.find((part) => part.name === "cover");
     if (!file?.data?.length) {
         throw createError({ statusCode: 400, statusMessage: "Missing `cover` file" });

@@ -1,3 +1,5 @@
+import { discardBody } from "./upstreamBody";
+
 // SECURITY: cover art URLs stored on a media row are fetched server-side (Subsonic's getCoverArt proxies
 // them). A server-side fetch of a stored URL is an SSRF sink: if a URL ever reaches the `media` table from
 // anywhere other than the hardcoded Cover Art Archive template - a future import path, a manual DB edit, a
@@ -63,6 +65,9 @@ export async function fetchCoverArtResult(rawUrl: string): Promise<CoverFetchRes
             return { kind: "error", reason: `${url.hostname}: ${error instanceof Error ? error.message : error}` };
         }
 
+        if (response.ok && response.body) return { kind: "ok", response };
+        discardBody(response);
+
         if (response.status >= 300 && response.status < 400) {
             const location = response.headers.get("location");
             if (!location) return { kind: "error", reason: `${url.hostname}: redirect without a location` };
@@ -74,7 +79,6 @@ export async function fetchCoverArtResult(rawUrl: string): Promise<CoverFetchRes
             continue;
         }
 
-        if (response.ok && response.body) return { kind: "ok", response };
         if (response.status === 404 || response.status === 410) return { kind: "missing" };
         return { kind: "error", reason: `${url.hostname}: HTTP ${response.status}` };
     }

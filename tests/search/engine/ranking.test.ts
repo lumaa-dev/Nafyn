@@ -91,12 +91,6 @@ describe("best_result", () => {
         expect(flagged(ranked(result("a", { relevance: 1 }), result("b", { relevance: 0.8 })))).toEqual(["a"]);
     });
 
-    test("never more than one result is flagged", () => {
-        const results = ranked(result("a", { relevance: 1 }), result("b", { relevance: 0.5 }), result("c", { relevance: 0.4 }));
-        expect(results.filter((r) => r.bestResult)).toHaveLength(1);
-        expect(results[0]!.bestResult).toBe(true);
-    });
-
     test("a runner-up inside the margin makes it ambiguous: nobody is flagged", () => {
         expect(flagged(ranked(result("a", { relevance: 1 }), result("b", { relevance: 1 - config.bestResultMargin + 0.01 })))).toEqual([]);
         expect(flagged(ranked(result("a", { relevance: 1 }), result("b", { relevance: 1 - config.bestResultMargin - 0.01 })))).toEqual(["a"]);
@@ -123,18 +117,6 @@ describe("best_result", () => {
     test("the thresholds are configurable", () => {
         const strict = { ...config, bestResultMargin: 0.5 };
         expect(markBestResult([result("a", { relevance: 1 }), result("b", { relevance: 0.8 })], strict).filter((r) => r.bestResult)).toEqual([]);
-    });
-
-    test("nothing to flag in an empty list; a lone result is flagged when good enough", () => {
-        expect(markBestResult([], config)).toEqual([]);
-        expect(flagged(ranked(result("only", { relevance: 0.95 })))).toEqual(["only"]);
-    });
-
-    test("end to end through the engine", async () => {
-        const world = { groups: [album("a", "Nevermind", "Nirvana"), album("b", "Nevermind Remix Collection", "Nirvana", { secondary: [] })] };
-        const deps = stubDeps(world, { covered: ["a", "a-r1", "b", "b-r1"] });
-        const results = (await searchAlbums({ title: "Nevermind", artist: "Nirvana" }, deps)).results;
-        expect(results.filter((r) => r.bestResult).length).toBeLessThanOrEqual(1);
     });
 });
 

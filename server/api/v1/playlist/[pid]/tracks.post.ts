@@ -1,7 +1,7 @@
 // adds one or more tracks to a playlist (single track = 1-length array, full album/EP = the album's track IDs); owner or member only.
 // entries reference `media.id` directly, not `library_entries`, so a member can add a track they don't personally own.
 import { getPlaylistById, hasAccess, addEntries } from "~~/server/core/playlists";
-import { existingMediaIds } from "~~/server/core/library";
+import { existingMediaIds, playableMediaIds } from "~~/server/core/library";
 import { getPermissionsById } from "~~/server/core/users";
 import { hasPermission, Permission } from "~~/server/entity/Permission";
 
@@ -134,8 +134,10 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 400, statusMessage: `At most ${MAX_TRACKS_PER_ADD} tracks can be added at once` });
     }
 
-    const existing = await existingMediaIds(mediaIds);
-    const unknown = mediaIds.find((mediaId) => !existing.has(mediaId));
+    // a music manager may add anything (Everyone's Library), anybody else what they can play themselves. A track they
+    // can't is reported like one that doesn't exist.
+    const allowed = canManageMusic ? await existingMediaIds(mediaIds) : await playableMediaIds(userId, mediaIds);
+    const unknown = mediaIds.find((mediaId) => !allowed.has(mediaId));
     if (unknown) {
         throw createError({ statusCode: 404, statusMessage: `Media ${unknown} not found` });
     }

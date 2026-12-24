@@ -3,6 +3,7 @@
 import { verifyAuthToken } from "../../utils/jwt";
 import { getRequestById } from "../../core/requests";
 import { onDownloadProgress } from "../../utils/downloadEvents";
+import { guardSocket } from "../../utils/socketGuard";
 
 // one open page of requests holds one socket per live request; this only stops a runaway client (or a loop
 // reconnecting forever) from holding thousands
@@ -12,12 +13,14 @@ const socketsPerUser = new Map<string, number>();
 interface DownloadPeerContext {
     userId?: string,
     closed?: boolean,
+    stopGuard?: () => void,
     unsubscribe?: () => void
 }
 
 export default defineWebSocketHandler({
     async open(peer) {
         const ctx = peer.context as DownloadPeerContext;
+        ctx.stopGuard = guardSocket(peer);
         const url = new URL(peer.request.url, "http://localhost");
         const rawToken = url.searchParams.get("token");
         const requestId = url.searchParams.get("requestId");
@@ -70,6 +73,7 @@ export default defineWebSocketHandler({
     close(peer) {
         const ctx = peer.context as DownloadPeerContext;
         ctx.closed = true;
+        ctx.stopGuard?.();
         ctx.unsubscribe?.();
         ctx.unsubscribe = undefined;
 

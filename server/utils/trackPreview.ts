@@ -5,6 +5,7 @@
 import type { IRecording, RecordingIncludes } from "musicbrainz-api";
 import { getAppleMusicTrackID, getMusicBrainzRepository, TRACK_LOOKUP_INC } from "./musicbrainz";
 import { pickCanonicalRelease } from "./release";
+import { discardBody, readBodyUpTo } from "./upstreamBody";
 import { isAllowedPreviewHost, pickPreview, type ITunesSong, type PreviewTarget } from "./trackPreviewPick";
 
 const ITUNES = "https://itunes.apple.com";
@@ -24,7 +25,10 @@ const inFlight = new Map<string, Promise<string | null>>();
 
 async function fetchJson<T>(url: string): Promise<T | null> {
     const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), headers: { Accept: "application/json" } }).catch(() => null);
-    if (!response?.ok) return null;
+    if (!response?.ok) {
+        discardBody(response);
+        return null;
+    }
     return await response.json().catch(() => null) as T | null;
 }
 
@@ -103,6 +107,7 @@ export async function getPreviewAudio(recordingId: string): Promise<{ bytes: Uin
         if (!isAllowedPreviewHost(url)) return null;
         const response: Response | null = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }).catch(() => null);
         if (!response) return null;
+        if (!response.ok) discardBody(response);
         if (response.status >= 300 && response.status < 400) {
             const location: string | null = response.headers.get("location");
             if (!location) return null;
@@ -110,10 +115,8 @@ export async function getPreviewAudio(recordingId: string): Promise<{ bytes: Uin
             continue;
         }
         if (!response.ok) return null;
-        const length = Number(response.headers.get("content-length") ?? 0);
-        if (length > MAX_PREVIEW_BYTES) return null;
-        const bytes = new Uint8Array(await response.arrayBuffer());
-        if (bytes.byteLength === 0 || bytes.byteLength > MAX_PREVIEW_BYTES) return null;
+        const bytes = await readBodyUpTo(response, MAX_PREVIEW_BYTES);
+        if (!bytes || bytes.byteLength === 0) return null;
 
         const entry = { bytes, contentType: response.headers.get("content-type")?.split(";")[0]?.trim() || "audio/mp4" };
         audioCache.set(key, entry);
