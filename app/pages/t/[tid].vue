@@ -115,6 +115,29 @@ async function requestTrack() {
 
 // the screen takes the cover's colour
 useCoverTint(() => track.value);
+
+// link previews (Open Graph + Discord component embed)
+await useCatalogPreview(() => {
+  const current = track.value;
+  if (!current) return null;
+  return {
+    kind: "track",
+    id: current.id,
+    releaseId: null,
+    title: current.title,
+    artist: typeof current.artist === "string" ? { id: null, name: current.artist } : { id: current.artist.musicbrainzId, name: current.artist.name },
+    album: current.album?.title ? { id: current.album.id, title: current.album.title } : null,
+    type: null,
+    releaseDate: catalogPreviewDate(current.releaseDate, current.releaseDatePrecision),
+    duration: current.duration,
+    label: current.label,
+    text: null,
+    listeners: null,
+    image: current.coverArt,
+    items: [],
+    itemTotal: 0
+  };
+});
 </script>
 
 <style scoped>

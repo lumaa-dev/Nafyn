@@ -44,6 +44,34 @@ const { data: artist, error } = await useAsyncData<ArtistDetail>(`artist-${aid}`
 function releaseLink(release: ArtistRelease): string {
   return release.releaseId ? `/a/${release.id}?release=${release.releaseId}` : `/a/${release.id}`;
 }
+
+// link previews (Open Graph + Discord component embed)
+await useCatalogPreview(() => {
+  const current = artist.value;
+  if (!current) return null;
+  // albums and EPs, newest first, without their Deluxe / Remaster editions
+  const releases = current.categories
+    .filter((category) => category.id === "album" || category.id === "ep")
+    .flatMap((category) => category.releases.filter((release) => !release.releaseId))
+    .sort((a, b) => (catalogPreviewDate(b.releaseDate) ?? "").localeCompare(catalogPreviewDate(a.releaseDate) ?? ""));
+  return {
+    kind: "artist",
+    id: current.id,
+    releaseId: null,
+    title: current.name,
+    artist: null,
+    album: null,
+    type: null,
+    releaseDate: null,
+    duration: 0,
+    label: null,
+    text: current.bio,
+    listeners: current.listeners,
+    image: current.image,
+    items: releases.map((release) => ({ id: release.id, title: release.title, duration: 0, releaseDate: catalogPreviewDate(release.releaseDate) })),
+    itemTotal: releases.length
+  };
+});
 </script>
 
 <style scoped>

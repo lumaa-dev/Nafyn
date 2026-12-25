@@ -577,7 +577,11 @@ function redirectIfLoggedOut() {
 		useRouter().push(from ? { path: "/login", query: { from } } : "/login");
 	}
 }
-redirectIfLoggedOut();
+// A crawler making a link preview of /t, /a or /ar has no login and must get that page's tags, not the login page's
+// (server/middleware/link-preview.ts sets this for it alone). Only the server render is exempt: a browser taken for a
+// crawler - it doesn't identify itself over plain http - is still sent to the login page by the client.
+const servesLinkPreview = import.meta.server && Boolean(useRequestEvent()?.context.loadLinkPreview);
+if (!servesLinkPreview) redirectIfLoggedOut();
 
 // login/register/logout set the cookie via client-side navigateTo (no app.vue remount), so hasToken
 // must be re-derived reactively here or the Header/Sidebar/NowPlaying stay stuck in their initial state
