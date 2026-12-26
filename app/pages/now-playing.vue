@@ -9,7 +9,7 @@
          becomes one of the toggles and the playback controls stay attached at the bottom (DESIGN.md "Now Playing") -->
     <div class="left">
       <div class="song-info">
-        <CoverImage class="cover" :src="coverSrc(currentTrack, 500)" eager />
+        <AnimatedCover class="cover" :src="coverSrc(currentTrack, 500)" :path="currentTrack.hasCustomCover ? null : `/api/v1/library/${currentTrack.id}/animated-cover`" />
 
         <div class="meta">
           <h1 class="title">{{ currentTrack.title }}</h1>

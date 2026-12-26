@@ -1,7 +1,7 @@
 <template>
   <div class="track" v-if="track">
     <div class="head">
-      <CoverImage class="cover" :src="track.coverArt" eager />
+      <AnimatedCover class="cover" :src="track.coverArt" :path="`/api/v1/track/${track.id}/animated-cover`" />
       <div class="meta">
         <span class="header">
           <h1>{{ track.title }}</h1>

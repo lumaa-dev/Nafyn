@@ -1,7 +1,8 @@
 <template>
   <div class="album" v-if="album">
     <div class="head">
-      <CoverImage class="cover" :src="album.coverArt" eager />
+      <!-- another release has a cover of its own, the animated one is the standard edition's -->
+      <AnimatedCover class="cover" :src="album.coverArt" :path="album.isDefaultRelease ? `/api/v1/album/${album.id}/animated-cover` : null" />
       <div class="meta">
         <span class="header">
           <h1>{{ album.title }}</h1>

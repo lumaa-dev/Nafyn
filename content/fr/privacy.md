@@ -180,6 +180,11 @@ historique d'écoute.
 - **Discogs**, quand vous importez votre collection Discogs : Nafyn lit cette collection à partir du nom
   d'utilisateur Discogs que vous lui donnez.
 - **Cover Art Archive**, pour récupérer les pochettes.
+- **artwork.boidu.dev** et **le catalogue iTunes d'Apple**, pour trouver les pochettes animées. Ils reçoivent le
+  titre, l'artiste, l'album et la durée d'un titre, jamais qui a demandé. Les pochettes animées elles-mêmes sont lues
+  **directement depuis les serveurs d'Apple par votre navigateur ou votre app**, qui voient donc votre adresse IP et
+  la pochette affichée. Activer « réduire les animations » sur votre appareil garde les pochettes fixes, et rien n'est
+  alors chargé depuis Apple pour elles.
 
 Une recherche textuelle que vous saisissez est transmise telle quelle à MusicBrainz et, quand vous demandez
 un titre, au réseau Soulseek. C'est la seule

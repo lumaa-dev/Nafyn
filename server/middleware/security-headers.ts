@@ -50,7 +50,8 @@ export default defineEventHandler((event) => {
         "script-src 'self' 'unsafe-inline'",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob: https:",
-        "media-src 'self' blob:",
+        // the animated covers are played from Apple's video host (ANIMATED_COVER_HOST in utils/animatedCoverParse.ts)
+        "media-src 'self' blob: https://mvod.itunes.apple.com",
         "font-src 'self' data:",
         "connect-src 'self' ws: wss:",
         "object-src 'none'",

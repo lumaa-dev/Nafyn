@@ -169,6 +169,10 @@ downloaded - never your username, your account id, or your listening history.
 - **Discogs**, when you import your Discogs collection: Nafyn reads that collection by the Discogs username
   you give it.
 - **Cover Art Archive**, to fetch artwork.
+- **artwork.boidu.dev** and **Apple's iTunes catalogue**, to find animated album covers. They receive a track's
+  title, artist, album and length, never who asked. The animated covers themselves are played **directly from
+  Apple's servers by your browser or app**, which therefore see your IP address and which cover is shown. Turning on
+  "reduce motion" on your device keeps covers still, and nothing is then loaded from Apple for them.
 
 A text search you type is sent to MusicBrainz and, when you request something, to the Soulseek network as the
 search term. If that matters to you, note that

@@ -1,7 +1,7 @@
 <template>
   <div class="libalbum bulk-page" v-if="detail">
     <div class="head">
-      <CoverImage class="cover" :src="coverSrc(detail.album)" eager />
+      <AnimatedCover class="cover" :src="coverSrc(detail.album)" :path="detail.album.coverMediaId ? null : `/api/v1/library/album/${detail.album.id}/animated-cover`" />
       <div class="meta">
         <h1>{{ detail.album.title }}</h1>
         <p class="artist">
