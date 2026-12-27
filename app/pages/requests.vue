@@ -14,9 +14,7 @@
     <div class="err" v-else-if="!initialLoading">
       <p>{{ $t('requests.empty') }}</p>
     </div>
-    <LoadError :error="listError" />
-    <div ref="sentinel" class="scroll-sentinel" />
-    <p class="loading-more" v-if="loadingMore">{{ $t('common.loadingMore') }}</p>
+    <ListTail :list="list" :row-height="120" />
   </div>
 </template>
 
@@ -56,11 +54,12 @@ function filterQuery(): Record<string, string> {
   return query;
 }
 
-const { items: requests, error: listError, initialLoading, loadingMore, sentinel, loadMore, reset } = useInfiniteList<NafynRequest>((page, limit) => {
+const list = useInfiniteList<NafynRequest>((page, limit) => {
   return token.value
     ? $fetch("/api/v1/requests", { headers: { Authorization: token.value }, query: { page, limit, ...filterQuery() } })
     : Promise.resolve({ items: [], page, limit, total: 0, hasMore: false });
 });
+const { items: requests, initialLoading, loadMore, reset, drop } = list;
 await loadMore();
 
 // the people who made a request, fetched the first time the filter opens (silent on failure: the menu then simply
@@ -163,7 +162,7 @@ async function openFilter(e: MouseEvent) {
 }
 
 function onDeleted(id: string) {
-  requests.value = requests.value.filter((r) => r.id !== id);
+  drop((r) => r.id === id);
 }
 </script>
 
@@ -218,17 +217,6 @@ function onDeleted(id: string) {
 
 .reqs > * {
   margin: 10px 0;
-}
-
-.scroll-sentinel {
-  height: 1px;
-}
-
-.loading-more {
-  text-align: center;
-  color: var(--tint-fg, #ffffffae);
-  font-size: 0.8em;
-  padding: 10px 0;
 }
 
 .err p {

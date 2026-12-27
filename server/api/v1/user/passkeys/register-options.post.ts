@@ -1,6 +1,6 @@
 import { getUserById } from "~~/server/core/users";
 import { listCredentialIdsForUser, countPasskeysForUser } from "~~/server/core/passkeys";
-import { generateRegistrationOptions, rpIdFromEvent, RP_NAME } from "~~/server/utils/webauthn";
+import { generateRegistrationOptions, rpIdFromEvent, RP_NAME, requirePasskeyOwner } from "~~/server/utils/webauthn";
 import { putRegistrationChallenge } from "~~/server/utils/passkeyChallenges";
 
 const MAX_PASSKEYS_PER_USER = 10;
@@ -25,7 +25,7 @@ defineRouteMeta({
 });
 
 export default defineEventHandler(async (event) => {
-    const { sub: userId } = await requireAuthToken(event);
+    const userId = await requirePasskeyOwner(event);
 
     if (await countPasskeysForUser(userId) >= MAX_PASSKEYS_PER_USER) {
         throw createError({ statusCode: 400, statusMessage: `At most ${MAX_PASSKEYS_PER_USER} passkeys - remove one first` });

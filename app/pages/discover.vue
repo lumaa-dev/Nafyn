@@ -17,6 +17,15 @@
       </NuxtLink>
     </ReleaseGrid>
 
+    <!-- what is in the library but was never played: from the listening history, not from the recommender -->
+    <ReleaseGrid v-if="neverPlayed && neverPlayed.length > 0" :title="$t('discover.shelf.never_listened')">
+      <NuxtLink v-for="track in neverPlayed" :key="track.id" :to="`/l/t/${track.id}`" class="rgrid-card fy-card" @contextmenu.prevent="openMenu($event, { kind: 'track', media: track }, { onChanged: () => refreshNeverPlayed() })">
+        <CoverImage :src="coverSrc(track)" />
+        <p class="title">{{ track.title }}</p>
+        <p class="subtitle">{{ track.artistName }}</p>
+      </NuxtLink>
+    </ReleaseGrid>
+
     <template v-if="data && data.shelves.length > 0">
       <!-- DESIGN.md "Category grids": one titled, sideways-scrolling grid per shelf, in the order the page was ranked -->
       <ReleaseGrid v-for="shelf in data.shelves" :key="shelf.decisionId" :title="$t(`discover.shelf.${shelf.kind}`)">
@@ -124,6 +133,12 @@ const { data: featuredPlaylist, refresh: refreshFeaturedPlaylist } = await useAs
 const { data: replay } = await useAsyncData<ReplayIndex | null>("discover-replay", () => {
   if (!token) return Promise.resolve(null);
   return $fetch<ReplayIndex>("/api/v1/insights/replay", { headers: authHeaders() }).catch(() => null);
+}, { server: false, getCachedData: () => undefined });
+
+// silent when it can't be had: a section that is not there, like the replay mixes
+const { data: neverPlayed, refresh: refreshNeverPlayed } = await useAsyncData<MediaRow[] | null>("discover-never-played", () => {
+  if (!token) return Promise.resolve(null);
+  return $fetch<MediaRow[]>("/api/v1/library/never-played", { headers: authHeaders() }).catch(() => null);
 }, { server: false, getCachedData: () => undefined });
 
 const allTimeCovers = ref<string[]>([]);

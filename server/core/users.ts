@@ -74,7 +74,15 @@ export async function getPasswordHash(username: string): Promise<string | null> 
     return row?.passwordHash ?? null;
 }
 
-// gets stored password hash for a username, used by login to verify a password against it
+export async function getPasswordHashById(id: string): Promise<string | null> {
+    const row = await getUsersDb().prepare(`SELECT passwordHash FROM users WHERE id = ?`).get(id) as { passwordHash: string } | undefined;
+    return row?.passwordHash ?? null;
+}
+
+export async function setPasswordHash(id: string, passwordHash: string): Promise<void> {
+    await getUsersDb().prepare(`UPDATE users SET passwordHash = ? WHERE id = ?`).run(passwordHash, id);
+}
+
 export async function getPermissionsById(id: UUID | string): Promise<number | null> {
     const row = await getUsersDb().prepare(`SELECT permissions FROM users WHERE id = ?`).get(id) as { permissions: number } | undefined;
     return row?.permissions ?? null;

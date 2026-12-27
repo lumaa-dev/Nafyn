@@ -616,6 +616,13 @@ export async function sendNotificationToUsers(userIds: string[], event: Notifica
     }));
 }
 
+/** Sends an alert to one device: the one behind this login. */
+export async function sendNotificationToSession(userId: string, sessionId: string, alert: ApnAlert): Promise<void> {
+    if (!pushEnabled()) return;
+    const targets = (await deviceTargets([userId], "alert")).filter((target) => target.sessionId === sessionId);
+    await send(targets, alertMessage(alert), "alert to one session");
+}
+
 /**
  * The unread count changed without a new notification (read / unread from another device): sets the app icon
  * badge on every device of these people, silently (no alert, no sound).

@@ -40,6 +40,18 @@ export async function listSessionsForUser(userId: string): Promise<SessionRow[]>
     `).all(userId) as SessionRow[];
 }
 
+// the ones whose token still works
+export async function listActiveSessions(userId: string): Promise<SessionRow[]> {
+    const now = Date.now();
+    return (await listSessionsForUser(userId)).filter((session) => session.expiresAt > now);
+}
+
+// "last active" of a login. Called when the session cache looks a session up again (sessionCache.ts), so about every
+// 30 seconds of use
+export async function touchSession(id: string): Promise<void> {
+    await getUsersDb().prepare(`UPDATE sessions SET lastSeenAt = ? WHERE id = ? AND revokedAt IS NULL`).run(Date.now(), id);
+}
+
 // revokes only if it belongs to userId, so one user can never revoke another's session by guessing an id.
 // soft (revokedAt), not a DELETE, so a caller can tell "never existed" apart from "revoked" if ever needed
 export async function revokeSession(userId: string, id: string): Promise<boolean> {

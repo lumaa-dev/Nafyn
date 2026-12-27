@@ -168,9 +168,7 @@
               </div>
             </li>
           </ul>
-          <LoadError :error="usersError" />
-          <div ref="usersSentinel" class="scroll-sentinel" />
-          <p class="loading-more" v-if="usersLoadingMore">{{ $t('common.loadingMore') }}</p>
+          <ListTail :list="usersList" :row-height="78" />
         </section>
       </div>
 
@@ -315,6 +313,9 @@
           <NuxtLink to="/privacy" class="everyone-link">{{ $t('settings.privacy.notice.link') }}</NuxtLink>
         </section>
 
+        <PasswordSettings @signed-out-others="loadSessionsPanel" />
+        <TwoFactorSettings />
+
         <section class="subsection">
           <h2>{{ $t('settings.privacy.passkeys.title') }}</h2>
           <p class="subsonic-intro">{{ $t('settings.privacy.passkeys.intro') }}</p>
@@ -437,6 +438,8 @@ import { useUnitySettings, syncUnitySettings, setUnitySetting, useUnitySessionOv
 import { useAuthToken } from '~/composables/useAuthToken';
 import { browserSupportsWebAuthn, startRegistration } from '@simplewebauthn/browser';
 import type { PasskeySummary } from '~~/server/core/passkeys';
+import PasswordSettings from '~/components/settings/PasswordSettings.vue';
+import TwoFactorSettings from '~/components/settings/TwoFactorSettings.vue';
 import NotificationSettings from '~/components/settings/NotificationSettings.vue';
 import ChangelogSettings from '~/components/settings/ChangelogSettings.vue';
 import WebhookManager from '~/components/settings/WebhookManager.vue';
@@ -676,9 +679,10 @@ function formatDate(date: string | number | Date): string {
 const registerOpen = ref(true);
 const generatingToken = ref(false);
 const activeTokens = ref<RegisterTokenRow[]>([]);
-const { items: users, loadingMore: usersLoadingMore, error: usersError, sentinel: usersSentinel, loadMore: loadMoreUsers } = useInfiniteList<NafynUser>((page, limit) => {
+const usersList = useInfiniteList<NafynUser>((page, limit) => {
   return $fetch("/api/v1/users", { headers: { Authorization: token }, query: { page, limit } });
 });
+const { items: users, loadMore: loadMoreUsers } = usersList;
 const editingId = ref<string | null>(null);
 const editDraft = reactive({ displayName: "", username: "", listenBrainz: "", discogs: "", permissions: 0 });
 const savingUser = ref(false);
@@ -791,7 +795,7 @@ async function removeUser(u: NafynUser) {
   savingUser.value = true;
   try {
     await $fetch(`/api/v1/users/${u.id}`, { method: "DELETE", headers: { Authorization: token } });
-    users.value = users.value.filter((x) => x.id !== u.id);
+    usersList.drop((x) => x.id === u.id);
     editingId.value = null;
   } catch (e) {
     sendToast($t('settings.accounts.title'), apiErrorMessage(e, $t('settings.profile.error')), false);
@@ -1454,17 +1458,6 @@ watch(activeCategory, async (cat) => {
   gap: 10px;
   list-style: none;
   padding: 0;
-}
-
-.scroll-sentinel {
-  height: 1px;
-}
-
-.loading-more {
-  text-align: center;
-  color: #ffffff;
-  font-size: 0.8em;
-  padding: 10px 0;
 }
 
 .user-row {

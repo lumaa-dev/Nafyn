@@ -1,23 +1,23 @@
 import bcrypt from "bcrypt";
-import { randomUUID } from "node:crypto";
 import { getUserByUsername, getPasswordHash } from "../../../core/users";
-import { consumeRateLimit, isWhitelisted, resetRateLimit } from "../../../utils/rateLimit";
+import { consumeRateLimit, enforceRateLimit, isWhitelisted, resetRateLimit } from "../../../utils/rateLimit";
 import { getClientIP } from "../../../utils/clientIp";
-import { signAuthToken } from "../../../utils/jwt";
-import { createSession } from "../../../core/sessions";
-
-const SESSION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000; // mirrors signAuthToken's own "7d" expiresIn
+import { openSession } from "../../../utils/loginSession";
+import { normalizeTotpCode } from "../../../utils/totp";
+import { totpEnabledAt, useTotpCode } from "../../../core/totp";
 
 const MAX_ATTEMPTS = 5;
 const MAX_ATTEMPTS_PER_IP = 20;
 const WINDOW_MS = 15 * 60 * 1000;
+// two-factor codes tried on one account, wherever they come from: six digits must not be something to go through
+const MAX_CODES_PER_ACCOUNT = 5;
 
 // anti account-revealer
 const DUMMY_HASH = bcrypt.hashSync("LumaaDev-Nafyn-Password", 12);
 
 defineRouteMeta({
     openAPI: {
-        description: "Log in as a user using their token",
+        description: "Log in with a username and password. An account with two-factor codes on answers 401 with `data.code` = `totp_required` once the password is right: send the same request again with `code`. `totp_invalid` = that code is wrong, too old or already used",
         tags: ["auth"],
         operationId: "loginUser",
         requestBody: {
@@ -32,6 +32,10 @@ defineRouteMeta({
                             },
                             password: {
                                 type: "string"
+                            },
+                            code: {
+                                type: "string",
+                                description: "The 6 digits of the account's authenticator app"
                             }
                         }
                     }
@@ -132,9 +136,19 @@ export default defineEventHandler(async (event) => {
     // account refill their spraying budget at will: 19 guesses against other usernames, one real login, repeat.
     resetRateLimit(rateLimitKey);
 
-    const jti = randomUUID();
-    await createSession(user.id, jti, getHeader(event, "user-agent") ?? null, ip, Date.now() + SESSION_LIFETIME_MS);
-    const token = signAuthToken(user.id, jti);
+    // only said once the password is right: whether an account has two-factor codes is nobody else's business
+    if (await totpEnabledAt(user.id) !== null) {
+        const typed = body?.code;
+        if (typed === undefined || typed === null || typed === "") {
+            throw createError({ statusCode: 401, statusMessage: "Two-factor code required", data: { code: "totp_required" } });
+        }
+        enforceRateLimit(event, `totp:${user.id}`, MAX_CODES_PER_ACCOUNT, WINDOW_MS);
+        const code = normalizeTotpCode(typed);
+        if (!code || !await useTotpCode(user.id, code)) {
+            throw createError({ statusCode: 401, statusMessage: "Wrong two-factor code", data: { code: "totp_invalid" } });
+        }
+        resetRateLimit(`totp:${user.id}`);
+    }
 
-    return { user, token };
+    return await openSession(event, user);
 });

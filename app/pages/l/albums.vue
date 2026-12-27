@@ -5,7 +5,7 @@
       <h1>{{ $t('library.albums.title') }}</h1>
       <LibraryToolbar v-model:query="search" v-model:sort="sort" :placeholder="$t('library.search.albums')" />
     </div>
-    <div class="grid" v-if="albums.length > 0">
+    <div class="grid" v-if="albums.length > 0 || initialLoading">
       <NuxtLink
         v-for="album in albums"
         :key="album.id"
@@ -18,13 +18,12 @@
         <MediaBox :media="toMediaInfo(album)" />
         <span v-if="selecting" class="check" :class="{ on: isSelected(album.id) }" aria-hidden="true">{{ isSelected(album.id) ? '✓' : '' }}</span>
       </NuxtLink>
+      <GridTail :list="list" />
     </div>
-    <p class="empty" v-else-if="!initialLoading">{{ search ? $t('library.search.noResults') : $t('library.albums.empty') }}</p>
-    <LoadError :error="listError" />
-    <div ref="sentinel" class="scroll-sentinel" />
-    <p class="loading-more" v-if="loadingMore">{{ $t('common.loadingMore') }}</p>
+    <p class="empty" v-else>{{ search ? $t('library.search.noResults') : $t('library.albums.empty') }}</p>
+    <ListTail :list="list" grid />
 
-    <BulkBar :selecting="selecting" :count="count" :total="albums.length" @start="start" @stop="stop" @select-all="toggleAll" @actions="onBulkActions" />
+    <BulkBar :selecting="selecting" :count="count" :total="list.total.value" :busy="selectingAll" @start="start" @stop="stop" @select-all="onSelectAll" @actions="onBulkActions" />
   </div>
 </template>
 
@@ -43,15 +42,16 @@ const { token } = useAuthToken();
 const search = ref("");
 const sort = ref<LibrarySort>("added");
 
-const { items: albums, error: listError, initialLoading, loadingMore, sentinel, loadMore, reset } = useInfiniteList<AlbumRow>((page, limit) => {
+const list = useInfiniteList<AlbumRow>((page, limit) => {
   return token.value
     ? $fetch("/api/v1/library/albums", { headers: { Authorization: token.value }, query: { page, limit, q: search.value || undefined, sort: sort.value } })
     : Promise.resolve({ items: [], page, limit, total: 0, hasMore: false });
 });
+const { items: albums, loadMore, reset, initialLoading, drop } = list;
 await loadMore();
 
 const { openMenu, openBulkMenu } = useMediaMenu();
-const { selecting, selectedIds, count, isSelected, toggle, selectAll, clear, start, stop, retain } = useBulkSelect();
+const { selecting, selectedIds, count, selectingAll, toggleAll, isSelected, toggle, start, stop, retain } = useBulkSelect();
 
 watch([search, sort], async () => {
   await reset();
@@ -65,15 +65,14 @@ function onCardClick(e: MouseEvent, album: AlbumRow) {
   toggle(album.id);
 }
 
-function toggleAll() {
-  if (count.value >= albums.value.length) clear();
-  else selectAll(albums.value.map((album) => album.id));
+function onSelectAll() {
+  void toggleAll(list, () => albums.value.map((album) => album.id));
 }
 
 function onChanged(change: MenuChange) {
   if (change.type === "deleted") {
     const gone = new Set(change.ids);
-    albums.value = albums.value.filter((album) => !gone.has(album.id));
+    drop((album) => gone.has(album.id));
     retain(albums.value.map((album) => album.id));
   } else if (change.type === "edited") {
     // titles, covers and artists may have moved albums around: the cheap, correct answer is a fresh list
@@ -128,17 +127,6 @@ function toMediaInfo(album: AlbumRow): MediaInfo {
 
 .libalbums .empty {
   color: var(--tint-fg, #ffffffae);
-}
-
-.libalbums .scroll-sentinel {
-  height: 1px;
-}
-
-.libalbums .loading-more {
-  text-align: center;
-  color: var(--tint-fg, #ffffffae);
-  font-size: 0.8em;
-  padding: 10px 0;
 }
 
 .libalbums .grid {

@@ -1,10 +1,230 @@
 {
   "baseCommits": {
-    "nafyn": "23f3222",
-    "ios": "b10ee83",
-    "android": "e261890"
+    "nafyn": "3622d16",
+    "ios": "b02b14a",
+    "android": "8a6a726"
   },
   "entries": [
+    {
+      "start": "2026-12-25",
+      "end": "2026-12-27",
+      "label": "December 25-27",
+      "commits": {
+        "nafyn": 2,
+        "ios": 1,
+        "android": 1
+      },
+      "changes": [
+        {
+          "platform": "nafyn",
+          "text": "Animated cover art: album covers that move, on the album page and in Now Playing. Turning on \"reduce motion\" on your device keeps them still."
+        },
+        {
+          "platform": "ios",
+          "text": "Animated cover art: album covers that move, edge to edge, on track and album screens and in Now Playing."
+        },
+        {
+          "platform": "android",
+          "text": "Animated cover art: album covers that move, edge to edge, on track and album screens and in Now Playing."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Links to a track, an album or an artist now show a preview with the cover when you share them."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Two-factor codes: protect your account with a code from any authenticator app. It is optional, under Settings → Privacy."
+        },
+        {
+          "platform": "ios",
+          "text": "Two-factor codes: protect your account with a code from any authenticator app. It is optional, under Settings → Privacy."
+        },
+        {
+          "platform": "android",
+          "text": "Two-factor codes: protect your account with a code from any authenticator app. It is optional, under Settings → Privacy."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Change your password in Settings. If you forgot it, the login page can ask the device you used last, or take a two-factor code instead."
+        },
+        {
+          "platform": "ios",
+          "text": "Change your password in Settings. If you forgot it, the login screen can ask the device you used last, or take a two-factor code instead. The app also shows you such a request when it comes from another device."
+        },
+        {
+          "platform": "android",
+          "text": "Change your password in Settings. If you forgot it, the login screen can ask the device you used last, or take a two-factor code instead. The app also shows you such a request when it comes from another device."
+        },
+        {
+          "platform": "ios",
+          "text": "Sign in with a passkey, whatever the address of your server."
+        },
+        {
+          "platform": "android",
+          "text": "Sign in with a passkey, whatever the address of your server."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Playlists and albums show their total duration."
+        },
+        {
+          "platform": "ios",
+          "text": "Playlists and albums show their total duration."
+        },
+        {
+          "platform": "android",
+          "text": "Playlists and albums show their total duration."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Discover has a new \"Never listened\" section: up to 10 tracks of your library you have never played."
+        },
+        {
+          "platform": "ios",
+          "text": "Discover has a new \"Never listened\" section: up to 10 tracks of your library you have never played."
+        },
+        {
+          "platform": "android",
+          "text": "Discover has a new \"Never listened\" section: up to 10 tracks of your library you have never played."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Play and Shuffle buttons above your tracks, for your whole library."
+        },
+        {
+          "platform": "ios",
+          "text": "Play and Shuffle buttons above your tracks, for your whole library."
+        },
+        {
+          "platform": "android",
+          "text": "Play and Shuffle buttons above your tracks, for your whole library."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Collaborative playlists show the profile picture of whoever added each track. Everyone's Library shows its owners' pictures too, and can be filtered by user."
+        },
+        {
+          "platform": "ios",
+          "text": "Collaborative playlists show the profile picture of whoever added each track. Everyone's Library shows its owners' pictures too, and can be filtered by user."
+        },
+        {
+          "platform": "android",
+          "text": "Collaborative playlists show the profile picture of whoever added each track. Everyone's Library shows its owners' pictures too, and can be filtered by user."
+        },
+        {
+          "platform": "ios",
+          "text": "Export lyrics as a TTML, LRC or SRT file, from the menu of the lyrics."
+        },
+        {
+          "platform": "android",
+          "text": "Export lyrics as a TTML, LRC or SRT file, from the menu of the lyrics."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Import music accepts M4A files."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Long lists show their full length right away, and fill in as you scroll."
+        },
+        {
+          "platform": "ios",
+          "text": "Long lists show their full length right away, and fill in as you scroll."
+        },
+        {
+          "platform": "android",
+          "text": "Long lists show their full length right away, and fill in as you scroll."
+        },
+        {
+          "platform": "nafyn",
+          "text": "\"Select all\" now selects the whole list, not only what was loaded. \"Add tracks\" lists your whole library too."
+        },
+        {
+          "platform": "ios",
+          "text": "\"Select all\" now selects the whole list, not only what was loaded. \"Add tracks\" lists your whole library too."
+        },
+        {
+          "platform": "android",
+          "text": "\"Select all\" now selects the whole list, not only what was loaded. \"Add tracks\" lists your whole library too."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Every track in the queue has its menu."
+        },
+        {
+          "platform": "ios",
+          "text": "Every track in the queue has its menu."
+        },
+        {
+          "platform": "android",
+          "text": "Every track in the queue has its menu."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Featured Tracks looks like every other playlist."
+        },
+        {
+          "platform": "ios",
+          "text": "Featured Tracks looks like every other playlist."
+        },
+        {
+          "platform": "android",
+          "text": "Featured Tracks looks like every other playlist."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Your most listened tracks and your Replay Mix show the minutes you listened, the order they are in."
+        },
+        {
+          "platform": "ios",
+          "text": "Your most listened tracks and your Replay Mix show the minutes you listened, the order they are in."
+        },
+        {
+          "platform": "android",
+          "text": "Your most listened tracks and your Replay Mix show the minutes you listened, the order they are in."
+        },
+        {
+          "platform": "nafyn",
+          "text": "Albums, tracks and artists open faster, and are no longer reported as missing when MusicBrainz is only busy."
+        },
+        {
+          "platform": "ios",
+          "text": "Covers are taller, still or animated, so nothing moves when an animated one starts playing."
+        },
+        {
+          "platform": "android",
+          "text": "Covers are taller, still or animated, so nothing moves when an animated one starts playing."
+        },
+        {
+          "platform": "ios",
+          "text": "A song on \"Repeat One\" is downloaded once, not every time it starts again."
+        },
+        {
+          "platform": "android",
+          "text": "A song on \"Repeat One\" is downloaded once, not every time it starts again."
+        },
+        {
+          "platform": "ios",
+          "text": "Lyrics: tapping a line goes to that line, and instrumental breaks no longer scroll too far ahead."
+        },
+        {
+          "platform": "android",
+          "text": "Lyrics: tapping a line goes to that line, and instrumental breaks no longer scroll too far ahead."
+        },
+        {
+          "platform": "ios",
+          "text": "Nafyn Unity: the time of a song playing on another device moves smoothly."
+        },
+        {
+          "platform": "android",
+          "text": "Nafyn Unity: the time of a song playing on another device moves smoothly."
+        },
+        {
+          "platform": "ios",
+          "text": "The banner of a featured track is cropped to fit instead of stretched."
+        }
+      ]
+    },
     {
       "start": "2026-12-20",
       "end": "2026-12-24",

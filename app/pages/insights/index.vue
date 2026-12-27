@@ -66,7 +66,6 @@
               <InsightsTopEntityList
                 v-if="monthly.top[type].length"
                 :entities="monthly.top[type].slice(0, 5)"
-                :metric="type === 'track' ? 'plays' : 'minutes'"
                 show-cover
               />
               <p v-else class="empty">{{ $t('insights.empty') }}</p>
@@ -132,7 +131,6 @@
               <InsightsTopEntityList
                 v-if="yearly.top[type].length"
                 :entities="yearly.top[type].slice(0, 10)"
-                :metric="type === 'track' ? 'plays' : 'minutes'"
                 show-cover
               />
               <p v-else class="empty">{{ $t('insights.empty') }}</p>

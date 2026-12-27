@@ -4,6 +4,7 @@
 - `l` is for library content (albums/tracks) - `l/a` and `l/t` are library-scoped album/track views (owned tracks only, Play/Shuffle instead of Request)
 - `t` is for track content
 - `privacy` is the privacy notice (GDPR art. 13). One of the few pages reachable while logged out, alongside `login` and `register` - it has to be readable before an account exists
+- `passkey` is the page the iOS and Android apps open in the browser to log in with a passkey, or to add one: it hands the result back through `nafyn://passkey`. Reachable while logged out, full-viewport like `login`
 - `insights` is for personal listening insights - `insights` is the weekly/monthly/yearly hub, `insights/{year}` is the year-end package (reel + share cards + full ranked lists), and `insights/replay/{year}` is the Replay Mix (`current` and `all-time` are accepted in place of a year)
 - `l/import` is the manual import of an audio file the user already owns (not the playlist import, which is API-only)
 - `now-playing`, `search`, `requests`, `library` and `settings` are single pages; `login` and `register` are full-viewport and bypass the header margin

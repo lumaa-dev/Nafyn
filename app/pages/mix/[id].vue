@@ -8,6 +8,7 @@
         <span class="kicker">{{ $t('mix.kicker') }}</span>
         <h1>{{ title }}</h1>
         <p class="description">{{ $t('mix.summary', { familiar: familiar.length, suggested: suggestions.length }) }}</p>
+        <p class="description" v-if="mixDuration > 0">{{ totalDuration(mixDuration) }}</p>
         <p class="description" v-if="mix.topArtists.length">{{ mix.topArtists.slice(0, 4).join(', ') }}</p>
         <p class="description">{{ $t('mix.updated', { date: formatDate(mix.refreshedAt) }) }}</p>
         <div class="actions">
@@ -92,6 +93,9 @@ useHead({ title: () => title.value || t('mix.kicker') });
 
 const familiar = computed(() => (mix.value?.tracks ?? []).filter((e) => e.media).map((e) => e.media!));
 const suggestions = computed(() => (mix.value?.tracks ?? []).filter((e) => e.suggestion).map((e) => e.suggestion!));
+
+const totalDuration = useTotalDuration();
+const mixDuration = computed(() => familiar.value.reduce((sum, track) => sum + track.duration, 0) + suggestions.value.reduce((sum, track) => sum + (track.durationMs ?? 0) / 1000, 0));
 
 // a Discover card that led here: its feedback covers these tracks and suggestions
 watch(mix, (m) => {

@@ -6,21 +6,43 @@
     </span>
     <input v-model="username" type="text" name="username" id="username" :placeholder="$t('auth.login.usernamePlaceholder')">
     <input v-model="password" type="password" name="password" id="password" :placeholder="$t('auth.login.passwordPlaceholder')">
+    <TwoFactorCodeInput v-if="needsCode" ref="codeInput" v-model="code" @keydown.enter="logIn" />
+    <p v-if="needsCode" class="register" role="status">{{ $t('twoFactor.loginHint') }}</p>
+    <p class="register"><a href="#" role="button" @click.prevent="forgotOpen = true" @keydown.space.prevent="forgotOpen = true">{{ $t('password.forgot.link') }}</a></p>
     <p class="register">{{ $t('auth.login.orPrefix') }} <NuxtLink to="/register">{{ $t('auth.login.registerLink') }}</NuxtLink>.</p>
     <!-- GDPR art. 13: the notice has to be reachable before an account exists, not after -->
     <p class="register">{{ $t('auth.privacyLoginPrefix') }} <NuxtLink to="/privacy">{{ $t('auth.privacyLink') }}</NuxtLink>.</p>
-    <button filled :disabled="username.length < 3 || password.length < 3" @click="logIn">{{ $t('auth.login.submit') }}</button>
+    <button filled :disabled="username.length < 3 || password.length < 3 || (needsCode && code.length !== 6)" @click="logIn">{{ $t('auth.login.submit') }}</button>
     <button v-if="passkeySupported" type="button" filled="hollow" :disabled="passkeyLoading" @click="logInWithPasskey">{{ $t('auth.login.passkeySubmit') }}</button>
     <p v-else-if="passkeyNeedsSecureContext" class="passkey-hint">{{ $t('auth.login.passkeyNeedsSecureContext') }}</p>
+    <ForgotPasswordModal v-model="forgotOpen" :username="username" @changed="passwordChanged" @login="applyLogin" />
   </div>
 </template>
 
 <script lang="ts" setup>
 import type { NafynUser } from '~~/server/entity/NafynUser';
 import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/browser';
+import ForgotPasswordModal from '~/components/ForgotPasswordModal.vue';
+import TwoFactorCodeInput from '~/components/TwoFactorCodeInput.vue';
 
 const username = ref("");
 const password = ref("");
+// asked for only once the server says this account has two-factor codes
+const code = ref("");
+const needsCode = ref(false);
+const codeInput = ref<{ $el: HTMLInputElement } | null>(null);
+const forgotOpen = ref(false);
+
+// another account may have no two-factor codes
+watch(username, () => {
+  needsCode.value = false;
+  code.value = "";
+});
+
+function passwordChanged(name: string) {
+  username.value = name;
+  password.value = "";
+}
 
 interface LoginResponse {
   user: NafynUser,
@@ -48,19 +70,30 @@ async function logIn() {
   try {
     const result = await $fetch<LoginResponse>("/api/v1/auth/login", {
       method: "POST",
-      body: { username: username.value, password: password.value }
+      body: { username: username.value, password: password.value, ...(needsCode.value ? { code: code.value } : {}) }
     });
     applyLogin(result.token);
   } catch (e) {
+    if ((e as { data?: { data?: { code?: string } } }).data?.data?.code === "totp_required") {
+      needsCode.value = true;
+      await nextTick();
+      codeInput.value?.$el.focus();
+      return;
+    }
     // the server says why: wrong credentials, or too many attempts (429) - shown as-is
     useToast().sendError($t("auth.login.title"), e, $t("auth.login.error"));
   }
 }
 
-const passkeySupported = import.meta.client ? browserSupportsWebAuthn() : false;
+// known in the browser only: decided once mounted, so the server's markup matches
+const passkeySupported = ref(false);
 // see the matching comment in settings.vue - a non-secure context (plain http:// on a LAN IP) hides the
 // whole WebAuthn API in every browser, which isn't the same thing as "unsupported browser"
-const passkeyNeedsSecureContext = import.meta.client && !passkeySupported && !window.isSecureContext;
+const passkeyNeedsSecureContext = ref(false);
+onMounted(() => {
+  passkeySupported.value = browserSupportsWebAuthn();
+  passkeyNeedsSecureContext.value = !passkeySupported.value && !window.isSecureContext;
+});
 const passkeyLoading = ref(false);
 
 async function logInWithPasskey() {
@@ -91,12 +124,22 @@ async function logInWithPasskey() {
   /* as tall as its content, centred; only as tall as the viewport when the content is shorter. It used to be
      a fixed 100vh with 60px above and below each block, which made a two-field form a screen and a half. */
   min-height: 100dvh;
-  padding: 24px 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   gap: 10px;
+}
+
+/* over .view's own padding: the form may grow (the two-factor code) but never under the Header */
+.login.view {
+  padding: 15vh 0 24px;
+}
+
+@media (max-width: 800px) {
+  .login.view {
+    padding-top: 20vh;
+  }
 }
 
 .login > *:not(input) {

@@ -802,7 +802,8 @@ export const usePlayer = () => {
             state.value.queue = arranged.queue;
             state.value.currentIndex = arranged.start;
         } else if (queue) {
-            state.value.queue = queue;
+            // a copy: the caller's array may be a list that goes on growing (or is edited) on its page
+            state.value.queue = [...queue];
             state.value.currentIndex = queue.findIndex(t => t.id === track.id);
         } else {
             const existing = state.value.queue.findIndex(t => t.id === track.id);

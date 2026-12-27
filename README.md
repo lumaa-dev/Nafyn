@@ -11,7 +11,7 @@ Multi-user: separate libraries and separate permissions per user. Users request 
 
 - **Search and request** albums and tracks from MusicBrainz: pick albums, artists or tracks, and type.
 - **Verified downloads**: every file is fingerprinted and checked against the requested recording before it enters a library.
-- **Web player** with queue, history, lyrics, crossfade, animated album covers and an immersive Now Playing view; **playlists** (shared or private); manual import of audio files you already own (**Import music**, with your own metadata and cover).
+- **Web player** with queue, history, lyrics, crossfade, animated album covers and an immersive Now Playing view; **playlists** (shared or private); manual import of audio files you already own (**Import music**: MP3, FLAC, M4A and more, with your own metadata and cover).
 - **Playlist imports** from other services (for example Apple Music, through the [iOS app](https://github.com/lumaa-dev/NafynApp)): a whole playlist is resolved and requested in the background.
 - **Upcoming releases**: unreleased albums show a countdown and a "Notify me" toggle instead of a Request button.
 - **[Nafyn Unity](#nafyn-unity)**: control playback on one device from another.
@@ -35,6 +35,7 @@ Multi-user: separate libraries and separate permissions per user. Users request 
 - [Personalized recommendations](#personalized-recommendations)
 - [Notifications](#notifications)
 - [Passkeys](#passkeys)
+- [Two-factor codes and passwords](#two-factor-codes-and-passwords)
 - [Privacy & GDPR](#privacy--gdpr)
 - [Nafyn Unity](#nafyn-unity)
 - [Subsonic API](#subsonic-api)
@@ -134,7 +135,7 @@ Configured via environment variables (see `.env.example`):
 
 | Variable | Purpose |
 |---|---|
-| `JWT_SECRET` | Signs/verifies auth JWTs. Long, random, private. |
+| `JWT_SECRET` | Signs/verifies auth JWTs and encrypts two-factor secrets. Long, random, private. Changing it signs everyone out and breaks every two-factor setup, see [Two-factor codes and passwords](#two-factor-codes-and-passwords). |
 | `SOULSEEK_HOST` | URL of slskd instance (default `http://127.0.0.1:5030`). |
 | `SOULSEEK_USERNAME` / `SOULSEEK_PASSWORD` | Login for slskd web UI — use dedicated/throwaway account, never personal Soulseek login. |
 | `SOULSEEK_DOWNLOADS_PATH` | Local, readable path to slskd's downloads directory. |
@@ -278,6 +279,7 @@ Sign in with a fingerprint, face unlock or security key instead of typing a pass
 - Add one under **Settings → Privacy & Security → Passkeys**, give it a label (`iPhone`, `work laptop`, ...), and the **Sign in with a passkey** button on the login page starts working.
 - Several per account is fine — one per device is the point. Each row shows when it was added and last used, and can be removed on its own.
 - Your password still works. A passkey is an additional way in, not a replacement, so losing a device doesn't lock you out.
+- The iPhone and Android apps use the same passkeys: they open the instance's own passkey page in a browser sheet, because a native app passkey only works for one fixed domain and Nafyn runs on any. Nothing to configure.
 - Passkeys need a **secure context**: HTTPS, or `localhost`. Over plain `http://` on a LAN IP, browsers hide the whole WebAuthn API and the buttons tell you so rather than failing silently.
 
 **For developers**
@@ -286,6 +288,19 @@ Sign in with a fingerprint, face unlock or security key instead of typing a pass
 - Credentials are rows in `passkeys` ([`server/core/passkeys.ts`](server/core/passkeys.ts)); the stored public key is not a secret, unlike an API token.
 - Challenges live in memory for a few minutes ([`server/utils/passkeyChallenges.ts`](server/utils/passkeyChallenges.ts)) — two maps, since registration is keyed by an already-authenticated user while login is anonymous until the credential comes back. Losing them on a restart is harmless.
 - Routes: `POST /api/v1/auth/passkey/login-options` + `/login` (anonymous), and `/api/v1/user/passkeys/*` (register-options, register, list, delete). A passkey login mints the same session row and JWT as a password login.
+
+## Two-factor codes and passwords
+
+**For users**
+
+- Turn two-factor codes on under **Settings → Privacy & Security**: scan the QR code with any authenticator app (TOTP, 6 digits, 30 seconds), then type one code to confirm. Logging in with your password then asks for a code. A passkey never does, and Subsonic apps then need an [API token](#subsonic-api) instead of the password.
+- Forgot your password? The login page offers what your account can do: answer a prompt on the session you used last (web, iPhone or Android), type a two-factor code, or either of the two. With neither, nobody can prove the account is yours.
+- Anyone holding a device you are still signed in on can choose a new password from it. Sign lost devices out under **Settings → Privacy & Security**.
+
+**For operators**
+
+- The secrets are encrypted with a key derived from `JWT_SECRET`, so a stolen database alone cannot make codes. **Changing `JWT_SECRET` makes them unreadable**: those accounts can no longer log in with a password until you remove their setup.
+- Someone who lost their authenticator, with no passkey and no session left, needs you to do the same. Check that it really is them, then: `DELETE FROM user_totp WHERE userId = '<account id>';`
 
 ## Privacy & GDPR
 

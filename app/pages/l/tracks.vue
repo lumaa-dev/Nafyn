@@ -9,6 +9,10 @@
     </div>
     <!-- on a phone the pins live on the Library home only -->
     <div class="pins-desktop-only"><PinnedGrid /></div>
+    <div class="play-row" v-if="tracks.length > 0 && !selecting">
+      <button type="button" filled :disabled="starting" @click="playAll">{{ $t('playlist.play') }}</button>
+      <button type="button" filled :disabled="starting" @click="shuffleAll">{{ $t('playlist.shuffle') }}</button>
+    </div>
     <ol class="tracks" v-if="tracks.length > 0">
       <li
         v-for="track in tracks"
@@ -31,11 +35,9 @@
       </li>
     </ol>
     <p class="empty" v-else-if="!initialLoading">{{ search ? $t('library.search.noResults') : $t('library.tracks.empty') }}</p>
-    <LoadError :error="listError" />
-    <div ref="sentinel" class="scroll-sentinel" />
-    <p class="loading-more" v-if="loadingMore">{{ $t('common.loadingMore') }}</p>
+    <ListTail :list="list" />
 
-    <BulkBar :selecting="selecting" :count="count" :total="tracks.length" @start="start" @stop="stop" @select-all="toggleAll" @actions="onBulkActions" />
+    <BulkBar :selecting="selecting" :count="count" :total="list.total.value" :busy="selectingAll" @start="start" @stop="stop" @select-all="onSelectAll" @actions="onBulkActions" />
   </div>
 </template>
 
@@ -54,16 +56,17 @@ const appearance = useAppearanceSettings();
 const search = ref("");
 const sort = ref<LibrarySort>("added");
 
-const { items: tracks, error: listError, initialLoading, loadingMore, sentinel, loadMore, reset } = useInfiniteList<MediaRow>((page, limit) => {
+const list = useInfiniteList<MediaRow>((page, limit) => {
   return token.value
     ? $fetch("/api/v1/library/tracks", { headers: { Authorization: token.value }, query: { page, limit, q: search.value || undefined, sort: sort.value } })
     : Promise.resolve({ items: [], page, limit, total: 0, hasMore: false });
 });
+const { items: tracks, initialLoading, loadMore, reset, drop } = list;
 await loadMore();
 
 const { currentTrack, play } = useUnity();
 const { openMenu, openBulkMenu } = useMediaMenu();
-const { selecting, selectedIds, count, isSelected, toggle, selectAll, clear, start, stop, retain } = useBulkSelect();
+const { selecting, selectedIds, count, selectingAll, toggleAll, isSelected, toggle, start, stop, retain } = useBulkSelect();
 
 watch([search, sort], async () => {
   await reset();
@@ -75,9 +78,32 @@ function onRowClick(track: MediaRow) {
   play(track, tracks.value, { type: "track", refId: track.id });
 }
 
-function toggleAll() {
-  if (count.value >= tracks.value.length) clear();
-  else selectAll(tracks.value.map((track) => track.id));
+// "Play" and "Shuffle" take the whole list (as searched and sorted), not only what has been scrolled to. A queue is
+// carried whole by every Unity update, so it stops at this many songs.
+const LONGEST_QUEUE = 1000;
+const starting = ref(false);
+
+async function startWith(upTo: number, queueOf: (all: MediaRow[]) => MediaRow[], shuffled: boolean) {
+  starting.value = true;
+  try {
+    await list.loadAll(upTo);
+    const queue = queueOf([...tracks.value]).slice(0, LONGEST_QUEUE);
+    if (queue[0]) await play(queue[0], queue, undefined, { shuffled });
+  } finally {
+    starting.value = false;
+  }
+}
+
+function playAll() {
+  return startWith(LONGEST_QUEUE, (all) => all, false);
+}
+
+function shuffleAll() {
+  return startWith(Infinity, (all) => all.sort(() => Math.random() - 0.5), true);
+}
+
+function onSelectAll() {
+  void toggleAll(list, () => tracks.value.map((track) => track.id));
 }
 
 // patch the list in place rather than refetching it, which would throw away every page after the first
@@ -89,7 +115,7 @@ function onChanged(change: MenuChange) {
     }
   } else if (change.type === "deleted" || change.type === "removed") {
     const gone = new Set(change.ids);
-    tracks.value = tracks.value.filter((track) => !gone.has(track.id));
+    drop((track) => gone.has(track.id));
     retain(tracks.value.map((track) => track.id));
   }
 }
@@ -137,19 +163,15 @@ function onBulkActions(e: MouseEvent) {
   color: #000;
 }
 
+.libtracks .play-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 10px 0;
+}
+
 .libtracks .empty {
   color: var(--tint-fg, #ffffffae);
-}
-
-.libtracks .scroll-sentinel {
-  height: 1px;
-}
-
-.libtracks .loading-more {
-  text-align: center;
-  color: var(--tint-fg, #ffffffae);
-  font-size: 0.8em;
-  padding: 10px 0;
 }
 
 .libtracks .tracks {

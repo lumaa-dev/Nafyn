@@ -1,7 +1,7 @@
 ---
 title: Politique de confidentialité
 description: Ce que cette instance Nafyn enregistre à votre sujet, pourquoi, et pendant combien de temps.
-updated: 2026-10-31
+updated: 2026-12-27
 ---
 
 Nafyn est un logiciel auto-hébergé : cette page décrit ce que le logiciel enregistre et pourquoi. La
@@ -50,14 +50,21 @@ historique d'écoute n'en font jamais partie.
 ### Vos identifiants
 
 Votre mot de passe sous forme de hash bcrypt (jamais le mot de passe lui-même), les passkeys que vous
-enregistrez, et les jetons d'API que vous générez pour les applications Subsonic.
+enregistrez, et les jetons d'API que vous générez pour les applications Subsonic. Si vous activez les codes à deux
+facteurs, le secret que votre application d'authentification partage avec Nafyn, chiffré, et la date d'activation.
 
-*Conservés jusqu'à ce que vous les supprimiez, ou jusqu'à la suppression de votre compte.*
+Si vous demandez un nouveau mot de passe depuis la page de connexion, cette demande et le type d'appareil d'où elle
+vient (« Safari sur iPhone ») sont affichés sur la session utilisée en dernier, pour que vous y répondiez. Elle
+n'est gardée qu'en mémoire.
+
+*Conservés jusqu'à ce que vous les supprimiez, ou jusqu'à la suppression de votre compte. Une demande de mot de
+passe disparaît après 10 minutes.*
 
 ### Connexions
 
-Un enregistrement par connexion, contenant l'adresse IP et le user agent du navigateur utilisé, pour que
-vous puissiez voir vos sessions actives et déconnecter un appareil perdu.
+Un enregistrement par connexion, contenant l'adresse IP, le user agent du navigateur utilisé et la date de dernière
+utilisation, pour que vous puissiez voir vos sessions actives, déconnecter un appareil perdu et choisir un nouveau
+mot de passe depuis la bonne session.
 
 *Supprimé à l'expiration de la session (7 jours) ou peu après sa révocation.*
 
@@ -229,8 +236,9 @@ protection des données de votre pays (en France, la CNIL).
 
 ## Sécurité
 
-Les mots de passe sont stockés sous forme de hash bcrypt. Les sessions sont des jetons signés, révocables
-individuellement. Le fait que cette instance soit joignable en HTTPS, qui a accès à sa base de données et
+Les mots de passe sont stockés sous forme de hash bcrypt, les secrets à deux facteurs sont chiffrés. Les sessions
+sont des jetons signés, révocables individuellement ; quelqu'un qui tient un appareil où vous êtes encore connecté
+peut y choisir un nouveau mot de passe : déconnectez les appareils perdus. Le fait que cette instance soit joignable en HTTPS, qui a accès à sa base de données et
 comment elle est sauvegardée dépendent entièrement de son opérateur : demandez-lui si vous avez besoin de le
 savoir.
 

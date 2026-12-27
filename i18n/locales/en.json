@@ -55,6 +55,7 @@
     },
     "all": {
       "title": "Everyone's Library",
+      "filter": "Filter by user",
       "empty": "No tracks have been downloaded yet.",
       "removeFrom": "Remove from {username}'s library"
     },
@@ -317,7 +318,7 @@
       "username": "Username",
       "copy": "Copy",
       "copied": "Copied to clipboard",
-      "passwordNote": "Your regular Nafyn account password works for password-based login. For token-based login, generate an API token below and use that as the password instead.",
+      "passwordNote": "Your regular Nafyn account password works for password-based login. For token-based login, generate an API token below and use that as the password instead. With two-factor codes on, only an API token works.",
       "tokens": {
         "title": "API tokens",
         "intro": "App passwords for third-party clients. Required for token-based Subsonic login (your real account password can't be used there); also work as a regular password.",
@@ -367,7 +368,7 @@
       "history": {
         "title": "Listening history",
         "label": "Use listening history",
-        "on": "On - your plays are recorded and power your insights",
+        "on": "On - your plays are recorded and power your insights and Never listened in Discover",
         "off": "Off - nothing is recorded",
         "note": "Turning this off stops new plays being recorded straight away. It doesn't delete what's already there."
       },
@@ -553,7 +554,8 @@
       "title": "Add tracks",
       "empty": "Your library has no more tracks to add.",
       "added": "Track added",
-      "error": "Couldn't add track"
+      "error": "Couldn't add track",
+      "add": "Add {title}"
     },
     "embed": {
       "trackCount": "{count} track | {count} tracks",
@@ -895,7 +897,8 @@
       "jump_back_in": "Jump back in",
       "rediscover": "Rediscover",
       "playlists": "Your playlists",
-      "highlights": "Highlights"
+      "highlights": "Highlights",
+      "never_listened": "Never listened"
     },
     "why": {
       "because_artist": "Because you listen to {subject}",
@@ -1015,5 +1018,67 @@
       "readOnly": "Every track ever featured, newest first. Nobody can remove or reorder them.",
       "empty": "Nothing has been featured yet."
     }
+  },
+  "twoFactor": {
+    "title": "Two-factor codes",
+    "intro": "An authenticator app gives a new 6-digit code every 30 seconds, asked for after your password. Passkeys don't need one.",
+    "on": "On since {date}. Apps that use the Subsonic API have to log in with an API token instead of your password.",
+    "off": "Off. Once on, apps that use the Subsonic API have to log in with an API token instead of your password.",
+    "setUp": "Set up",
+    "turnOff": "Turn off",
+    "qr": "QR code to scan with an authenticator app",
+    "scan": "Scan this with your authenticator app, or type the key below into it. Then enter the code it shows.",
+    "secret": "Key",
+    "openApp": "Open in an authenticator app on this device",
+    "code": "6-digit code",
+    "confirm": "Turn on",
+    "turnedOn": "Two-factor codes are on",
+    "turnedOff": "Two-factor codes are off",
+    "loginHint": "Enter the code your authenticator app shows."
+  },
+  "password": {
+    "title": "Password",
+    "account": "Your password",
+    "current": "Current password",
+    "new": "New password",
+    "repeat": "New password again",
+    "rule": "At least 8 characters.",
+    "mismatch": "The two passwords are different.",
+    "signOutOthers": "Sign out my other devices",
+    "submit": "Change password",
+    "changed": "Password changed",
+    "request": {
+      "title": "Change your password?",
+      "body": "\"{device}\" can't log in to your account and asked for a new password. If that's you, choose it here. If not, ignore it: nothing changes.",
+      "dismiss": "That's not me"
+    },
+    "forgot": {
+      "link": "Forgot your password?",
+      "title": "Forgot your password?",
+      "intro": "Which account is it?",
+      "next": "Continue",
+      "choose": "How do you want to prove it's you?",
+      "useSession": "A device I'm logged in on",
+      "useTotp": "A two-factor code",
+      "none": "This account isn't logged in anywhere and has no two-factor codes. Ask the administrator of this instance for help.",
+      "back": "Another account",
+      "waiting": "Open Nafyn on the device you used last, and choose the new password there. This request ends after 10 minutes.",
+      "dismissed": "The request was refused on the other device.",
+      "expired": "Nobody answered on the other device.",
+      "again": "Ask again",
+      "totp": "Enter the code your authenticator app shows, then the new password.",
+      "changed": "Password changed, log in with it"
+    }
+  },
+  "passkeyPage": {
+    "loginTitle": "Log in to the app",
+    "addTitle": "Add a passkey",
+    "loginIntro": "Use the passkey of your Nafyn account.",
+    "addIntro": "It is saved on this device or in your password manager, and works on the web and in the apps.",
+    "continue": "Use a passkey",
+    "done": "All done, you can go back to the app.",
+    "return": "Return to the app",
+    "invalid": "This page is opened by the Nafyn app. Start again from there.",
+    "error": "That didn't work, try again"
   }
 }

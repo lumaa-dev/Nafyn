@@ -262,6 +262,15 @@ export async function initDatabases(): Promise<void> {
             INDEX idx_sessions_userId (userId)
         );
 
+        -- two-factor codes (core/totp.ts). \`secret\` is encrypted, enabledAt NULL = being set up, not in use yet,
+        -- lastStep = the 30-second step of the last code used, which can't be used again
+        CREATE TABLE IF NOT EXISTS user_totp (
+            userId VARCHAR(36) PRIMARY KEY,
+            secret VARCHAR(255) NOT NULL,
+            enabledAt BIGINT NULL,
+            lastStep BIGINT NOT NULL DEFAULT 0
+        );
+
         -- per-user Nafyn Unity opt-out (Settings -> Sessions), off \`users\` for the same reason as the other
         -- per-user settings tables above. Absent row means Unity enabled.
         CREATE TABLE IF NOT EXISTS user_unity_settings (

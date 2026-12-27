@@ -1,4 +1,4 @@
-import { verifyRegistrationResponse, rpIdFromEvent, originFromEvent } from "~~/server/utils/webauthn";
+import { verifyRegistrationResponse, rpIdFromEvent, originFromEvent, requirePasskeyOwner } from "~~/server/utils/webauthn";
 import { takeRegistrationChallenge } from "~~/server/utils/passkeyChallenges";
 import { createPasskey } from "~~/server/core/passkeys";
 
@@ -38,7 +38,7 @@ defineRouteMeta({
 });
 
 export default defineEventHandler(async (event) => {
-    const { sub: userId } = await requireAuthToken(event);
+    const userId = await requirePasskeyOwner(event);
 
     const body = await readBody(event).catch(() => null);
     if (!body?.response) {

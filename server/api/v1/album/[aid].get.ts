@@ -12,7 +12,8 @@ import { hasActiveRequest } from "~~/server/core/requests";
 import { isSubscribed } from "~~/server/core/releaseSubscriptions";
 import { isReleased, normalizeReleaseDate } from "~~/server/utils/releaseDate";
 import { assertMbid, isUuid } from "~~/server/utils/ids";
-import { getImageColors } from "~~/server/utils/imageColors";
+import { getImageColorsWithin } from "~~/server/utils/imageColors";
+import { musicBrainzHttpError } from "~~/server/utils/musicbrainzHttp";
 import { enforceUpstreamLookupLimit } from "~~/server/utils/rateLimit";
 
 defineRouteMeta({
@@ -57,6 +58,14 @@ defineRouteMeta({
             },
             "401": {
                 description: "Not authenticated",
+                content: {
+                    "application/json": {
+                        schema: { $ref: "#/components/schemas/NuxtError" }
+                    }
+                }
+            },
+            "503": {
+                description: "MusicBrainz is busy or unreachable: this says nothing about the ID, ask again after Retry-After seconds",
                 content: {
                     "application/json": {
                         schema: { $ref: "#/components/schemas/NuxtError" }
@@ -181,14 +190,20 @@ export default defineEventHandler(async (event): Promise<AlbumDetail> => {
 
     const client = getMusicBrainzRepository();
 
-    const releaseGroup: IReleaseGroup = await client.lookup("release-group", aid, ["artist-credits"]).catch(() => {
-        throw createError({ statusCode: 404, message: "No album with ID " + aid });
+    // `isrcs` feeds the per-track "already in library" match
+    const browseReleases = (id: string) => client.browse("release", { "release-group": id }, ["recordings", "artist-credits", "labels", "media", "url-rels", "isrcs"]);
+    // both at once: the second one does not wait for the first one's retries
+    const early = browseReleases(aid);
+    early.catch(() => undefined); // handled below, once the lookup says whether it was the right question
+
+    const releaseGroup: IReleaseGroup = await client.lookup("release-group", aid, ["artist-credits"]).catch((error) => {
+        throw musicBrainzHttpError(event, error, "No album with ID " + aid);
     });
 
-    // browsed by the id the lookup returned, not the one in the URL: a merged-away release-group MBID still
-    // resolves on lookup but has no releases of its own. `isrcs` feeds the per-track "already in library" match.
-    const browsed = await client.browse("release", { "release-group": releaseGroup.id }, ["recordings", "artist-credits", "labels", "media", "url-rels", "isrcs"]).catch(() => {
-        throw createError({ statusCode: 404, message: "No release found for album " + aid });
+    // a merged-away release-group MBID still resolves on lookup but has no releases of its own: those are browsed
+    // by the id the lookup returned, not the one in the URL
+    const browsed = await (releaseGroup.id === aid ? early : browseReleases(releaseGroup.id)).catch((error) => {
+        throw musicBrainzHttpError(event, error, "No release found for album " + aid);
     });
     // every Nafyn surface that resolves a release group into a concrete release goes through
     // pickReleaseForGroup, so the tracklist shown here is exactly the one the download pipeline will tag
@@ -256,7 +271,7 @@ export default defineEventHandler(async (event): Promise<AlbumDetail> => {
     const coverArt = chosen && !isDefaultRelease && hasFrontCover(release)
         ? `https://coverartarchive.org/release/${release.id}/front-500`
         : `https://coverartarchive.org/release-group/${releaseGroup.id}/front-500`;
-    const { imageColors, textColor } = await getImageColors({ coverArtUrl: coverArt });
+    const { imageColors, textColor } = await getImageColorsWithin({ coverArtUrl: coverArt });
 
     const releases: AlbumRelease[] = browsed.releases
         .filter((candidate) => isOfficialRelease(candidate) || candidate.id === release.id)

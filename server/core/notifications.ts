@@ -27,6 +27,7 @@ import {
     endReleaseActivity,
     endRequestActivity,
     sendBadgeToUsers,
+    sendNotificationToSession,
     sendNotificationToUsers,
     type PerUserAlert,
     startReleaseActivity,
@@ -60,6 +61,24 @@ async function recordInInboxes(userIds: string[], input: InboxInput): Promise<Ma
         console.error("[notifications] could not write to the inbox:", error);
         return undefined;
     }
+}
+
+/**
+ * Someone who can't log in asked to change this account's password: a push to the one device that gets the prompt
+ * (utils/passwordRequests.ts). Not in the inbox, which every device shows and which keeps things for months: ten
+ * minutes later there is nothing left to answer. Fire-and-forget.
+ */
+export function notifyPasswordRequest(userId: string, sessionId: string, device: string): void {
+    fireAndForget("password request", () => sendNotificationToSession(userId, sessionId, {
+        title: "Change your password?",
+        body: `Asked from ${device}. Open Nafyn to choose a new one, or ignore this if it wasn't you.`,
+        titleLocKey: "NAFYN_PASSWORD_REQUEST_TITLE",
+        locKey: "NAFYN_PASSWORD_REQUEST_BODY",
+        locArgs: [device],
+        threadId: "password",
+        category: "NAFYN_PASSWORD",
+        data: { event: "password" }
+    }));
 }
 
 /** Read / unread changed (on some device): every device of the person gets the new badge. Fire-and-forget. */

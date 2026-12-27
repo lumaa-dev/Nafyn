@@ -25,7 +25,7 @@ defineRouteMeta({
                         type: "object",
                         required: ["audio"],
                         properties: {
-                            audio: { type: "string", format: "binary", description: "Audio file (.mp3, .flac, .ogg, .wav)" },
+                            audio: { type: "string", format: "binary", description: "Audio file (.mp3, .flac, .ogg, .wav, .m4a with AAC or ALAC)" },
                             cover: { type: "string", format: "binary", description: "Cover image (PNG/JPEG/WebP)" },
                             metadata: { type: "string", description: "JSON object: title, artist, album, albumType, duration, trackNumber, releaseDate, label, lyrics" }
                         }

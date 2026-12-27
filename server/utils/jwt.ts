@@ -1,3 +1,4 @@
+import { hkdfSync } from "node:crypto";
 import jwt from "jsonwebtoken";
 import type { JwtPayload } from "jsonwebtoken";
 import { isSessionRevoked } from "./sessionCache";
@@ -25,6 +26,11 @@ function getSecret(): string {
         throw createError({ statusCode: 500, statusMessage: "JWT secret is too weak, set JWT_SECRET to a long random string" });
     }
     return secret;
+}
+
+// a 256-bit key of its own for one purpose, so nothing but logins is ever signed or encrypted with the secret itself
+export function deriveKey(purpose: string): Buffer {
+    return Buffer.from(hkdfSync("sha256", getSecret(), "", `nafyn:${purpose}`, 32));
 }
 
 // signs a token for `userId`. `jti` must be minted by the caller (randomUUID()) *before* calling this, so the

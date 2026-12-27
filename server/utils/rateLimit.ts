@@ -70,6 +70,14 @@ export function consumeRateLimit(rawKey: string, max: number, windowMs: number):
     return { allowed: true, retryAfterSeconds: 0 };
 }
 
+// spends an attempt, and answers 429 with Retry-After when there was none left
+export function enforceRateLimit(event: import("h3").H3Event, key: string, max: number, windowMs: number): void {
+    const result = consumeRateLimit(key, max, windowMs);
+    if (result.allowed) return;
+    setResponseHeader(event, "Retry-After", result.retryAfterSeconds);
+    throw createError({ statusCode: 429, statusMessage: "Too many attempts, try again later" });
+}
+
 // reports whether `key` is already out of attempts, without spending one. For checks that are cheap enough to
 // run first and only count when they fail (see Subsonic token auth).
 export function peekRateLimit(key: string, max: number): RateLimitResult {

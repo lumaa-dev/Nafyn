@@ -237,11 +237,12 @@ export interface FeaturedEntry {
  * The Featured Tracks playlist: every featured song, newest first, each once (a song featured again moves to
  * the top, at the date of its latest feature). Read-only: it is built from featured_tracks on every read.
  */
-export async function getFeaturedPlaylist(viewerId: string, limit: number, offset: number): Promise<{ entries: FeaturedEntry[], total: number }> {
+export async function getFeaturedPlaylist(viewerId: string, limit: number, offset: number): Promise<{ entries: FeaturedEntry[], total: number, duration: number }> {
     const db = getLibrariesDb();
-    const { count } = await db.prepare(`
-        SELECT COUNT(DISTINCT ft.mediaId) AS count FROM featured_tracks ft JOIN media m ON m.id = ft.mediaId
-    `).get<{ count: number | string }>() ?? { count: 0 };
+    const { count, seconds } = await db.prepare(`
+        SELECT COUNT(*) AS count, COALESCE(SUM(m.duration), 0) AS seconds
+        FROM media m WHERE m.id IN (SELECT mediaId FROM featured_tracks)
+    `).get<{ count: number | string, seconds: number | string }>() ?? { count: 0, seconds: 0 };
 
     const rows = await db.prepare(`
         SELECT ft.* FROM featured_tracks ft
@@ -274,7 +275,7 @@ export async function getFeaturedPlaylist(viewerId: string, limit: number, offse
             inLibrary: owned.has(row.mediaId)
         });
     });
-    return { entries, total: Number(count) };
+    return { entries, total: Number(count), duration: Math.round(Number(seconds)) };
 }
 
 /** up to four covers for the playlist's card (newest features first) */

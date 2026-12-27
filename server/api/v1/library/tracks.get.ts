@@ -1,4 +1,5 @@
 import { getMediaOfUser, countMediaOfUser } from "~~/server/core/library";
+import { getPlaylistById, hasAccess } from "~~/server/core/playlists";
 import { parseLibraryListQuery } from "~~/server/utils/libraryListQuery";
 import { parsePagination, paginated } from "~~/server/utils/pagination";
 
@@ -35,6 +36,13 @@ defineRouteMeta({
                 required: false,
                 description: "`added` (recently added, default), `title` (A-Z), `artist` (A-Z) or `released` (newest release first)",
                 schema: { type: "string", enum: ["added", "title", "artist", "released"], default: "added" }
+            },
+            {
+                name: "notInPlaylist",
+                in: "query",
+                required: false,
+                description: "ID of a playlist the caller owns or is a member of: leaves out the tracks it already holds (what an \"Add tracks\" list shows)",
+                schema: { type: "string", format: "uuid" }
             }
         ],
         responses: {
@@ -58,6 +66,14 @@ defineRouteMeta({
             },
             "401": {
                 description: "Not authenticated",
+                content: {
+                    "application/json": {
+                        schema: { $ref: "#/components/schemas/NuxtError" }
+                    }
+                }
+            },
+            "404": {
+                description: "`notInPlaylist` is not a playlist of the caller's",
                 content: {
                     "application/json": {
                         schema: { $ref: "#/components/schemas/NuxtError" }
@@ -117,6 +133,16 @@ export default defineEventHandler(async (event) => {
   const { sub: userId } = await requireAuthToken(event);
   const pagination = parsePagination(event);
   const options = parseLibraryListQuery(event);
+
+  const { notInPlaylist } = getQuery(event);
+  if (typeof notInPlaylist === "string" && notInPlaylist) {
+    // what a playlist holds is only for those who can open it
+    const playlist = await getPlaylistById(notInPlaylist);
+    if (!playlist || !await hasAccess(playlist, userId)) {
+      throw createError({ statusCode: 404, statusMessage: "Playlist not found" });
+    }
+    options.notInPlaylist = playlist.id;
+  }
 
   const [items, total] = await Promise.all([
     getMediaOfUser(userId, pagination.limit, pagination.offset, options),

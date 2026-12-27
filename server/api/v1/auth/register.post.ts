@@ -1,24 +1,15 @@
-import bcrypt from "bcrypt";
-import { randomUUID } from "node:crypto";
 import { createUser, isUsernameTaken, countUsers, updateUser } from "../../../core/users";
 import { consumeRateLimit, isWhitelisted } from "../../../utils/rateLimit";
 import { getClientIP } from "../../../utils/clientIp";
-import { signAuthToken } from "../../../utils/jwt";
+import { openSession } from "../../../utils/loginSession";
+import { assertValidPassword, hashPassword } from "../../../utils/password";
 import { Permission } from "../../../entity/Permission";
 import { isRegistrationOpen } from "../../../core/appSettings";
 import { validateRegisterToken, claimRegisterToken, releaseRegisterToken } from "../../../core/registerTokens";
 import { assertValidNewUsername } from "../../../utils/validation";
-import { createSession } from "../../../core/sessions";
-
-const SESSION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000; // mirrors signAuthToken's own "7d" expiresIn
 
 const MAX_ATTEMPTS = 3;
 const WINDOW_MS = 60 * 60 * 1000;
-
-const MIN_PASSWORD_LENGTH = 8;
-// bcrypt only ever reads the first 72 bytes of its input and silently ignores the rest, so a longer password
-// would be accepted but only partly checked. Refuse it rather than pretend.
-const MAX_PASSWORD_BYTES = 72;
 
 defineRouteMeta({
     openAPI: {
@@ -156,12 +147,7 @@ export default defineEventHandler(async (event) => {
 
     assertValidNewUsername(username);
 
-    if (password.length < MIN_PASSWORD_LENGTH) {
-        throw createError({ statusCode: 400, statusMessage: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` });
-    }
-    if (Buffer.byteLength(password, "utf8") > MAX_PASSWORD_BYTES) {
-        throw createError({ statusCode: 400, statusMessage: `Password must be at most ${MAX_PASSWORD_BYTES} bytes` });
-    }
+    assertValidPassword(password);
 
     if (await isUsernameTaken(username)) {
         throw createError({ statusCode: 409, statusMessage: "Username is already taken" });
@@ -172,8 +158,7 @@ export default defineEventHandler(async (event) => {
     // claim ADMIN. countUsers() is cheap, and the re-check after the insert below closes the window.
     let defaultPerms: Permission | Permission[] = (await countUsers()) === 0 ? Permission.ADMIN : [Permission.REQUEST_TRACKS, Permission.REQUEST_ALBUMS];
 
-    // async: hashSync at cost 12 blocks the whole event loop (every other user's request) for a few hundred ms
-    const passwordHash = await bcrypt.hash(password, 12);
+    const passwordHash = await hashPassword(password);
 
     // claimed before the account exists, so a racing request on the same invite can't also get through
     if (tokenRow && !await claimRegisterToken(tokenRow.id)) {
@@ -205,9 +190,5 @@ export default defineEventHandler(async (event) => {
         user.permissions = downgraded;
     }
 
-    const jti = randomUUID();
-    await createSession(user.id, jti, getHeader(event, "user-agent") ?? null, ip, Date.now() + SESSION_LIFETIME_MS);
-    const token = signAuthToken(user.id, jti);
-
-    return { user, token };
+    return await openSession(event, user);
 });

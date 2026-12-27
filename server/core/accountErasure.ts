@@ -19,6 +19,8 @@ import { deleteAllSessionsForUser } from "./sessions";
 import { markSessionRevoked } from "../utils/sessionCache";
 import { deleteAllApiTokensForUser } from "./apiTokens";
 import { deleteAllPasskeysForUser } from "./passkeys";
+import { deleteTotp } from "./totp";
+import { forgetPasswordRequests } from "../utils/passwordRequests";
 import { deleteRegisterTokensCreatedBy } from "./registerTokens";
 import { deleteAppearanceSettings } from "./appearanceSettings";
 import { deletePlaybackSettings } from "./playbackSettings";
@@ -85,6 +87,8 @@ export async function eraseAccount(userId: string): Promise<ErasureReport> {
 
     const apiTokens = await deleteAllApiTokensForUser(userId);
     const passkeys = await deleteAllPasskeysForUser(userId);
+    await deleteTotp(userId);
+    forgetPasswordRequests(userId);
     const registerTokens = await deleteRegisterTokensCreatedBy(userId);
     // push tokens address this person's devices; webhook URLs are credentials to their channels
     const appleDevices = await deleteApnDataForUser(userId);

@@ -50,7 +50,9 @@ export interface MenuOptions {
   /** the playlist picker lists every playlist on the instance (admin view) rather than the viewer's own */
   pickerAdmin?: boolean,
   /** the menu is already on the details page of the element */
-  hideDetails?: boolean
+  hideDetails?: boolean,
+  /** the track is in the play queue: offers "Remove from queue" */
+  onRemoveFromQueue?: () => void
 }
 
 /** One page a "View" item leads to. */
@@ -336,6 +338,8 @@ export function useMediaMenu() {
     }
 
     const destructive: ContextMenuItem[] = [];
+    const { onRemoveFromQueue } = options;
+    if (onRemoveFromQueue) destructive.push({ label: t("player.removeFromQueue"), danger: true, action: onRemoveFromQueue });
     const entry = options.playlistEntry;
     if (entry?.canRemove) {
       destructive.push({
@@ -466,7 +470,13 @@ export function useMediaMenu() {
   // The menu appears at once. Whether something is pinned (Pin / Unpin) comes from a list that may not have
   // loaded yet or may fail to load: the menu never waits for it, and rebuilds its items when it arrives.
   function showWhenReady(anchor: { x: number, y: number }, build: () => ContextMenuItem[]) {
-    open(anchor, build());
+    open(anchor, []);
+    showItems(build);
+  }
+
+  function showItems(build: () => ContextMenuItem[]) {
+    const items = build();
+    host.items = items;
     if (!pins.loaded.value) {
       const shownSeq = host.anchor.seq;
       void pins.ensureLoaded().then(() => {
@@ -485,6 +495,19 @@ export function useMediaMenu() {
       : subject.kind === "album"
         ? albumItems(subject, options)
         : playlistItems(subject, options));
+  }
+
+  /**
+   * The menu of a track whose owner is not known where it is shown (the play queue: a song may come from the viewer's
+   * library, a shared playlist or Featured Tracks). It opens at once with what fits any track, and takes the actions of
+   * an owned one when the library says it is there.
+   */
+  async function openPlayingTrackMenu(event: Event | { x: number, y: number }, media: MediaRow, options: MenuOptions = {}) {
+    await openMenu(event, { kind: "track", media, owned: false }, options);
+    const shownSeq = host.anchor.seq;
+    const own = await $fetch<MediaRow>(`/api/v1/library/track/${media.id}`, { headers: auth() }).catch(() => null);
+    // only if that menu is still the one on screen
+    if (own && host.anchor.seq === shownSeq) showItems(() => trackItems({ kind: "track", media: { ...media, ...own } }, options));
   }
 
   /** the same actions for several elements of one kind at once */
@@ -625,5 +648,5 @@ export function useMediaMenu() {
     return categories(heading, playback, view, modify, destructive);
   }
 
-  return { openMenu, openBulkMenu };
+  return { openMenu, openBulkMenu, openPlayingTrackMenu };
 }

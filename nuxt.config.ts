@@ -17,7 +17,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: import.meta.dev },
 
-  css: ['~/assets/css/immersive.css'],
+  css: ['~/assets/css/immersive.css', '~/assets/css/playlist.css'],
 
   // the lyrics renderer is Braccato's <braccato-lyrics> custom element (app/components/panels/LyricsPanel.vue),
   // registered in the browser by @braccato/core/element: Vue must leave the tag alone, not look for a component

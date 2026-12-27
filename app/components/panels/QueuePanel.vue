@@ -7,14 +7,18 @@
         :key="`${i}-${track.id}`"
         tabindex="0"
         @click="playFromHistory(i, track.id)"
-        @keydown.enter.prevent="playFromHistory(i, track.id)"
-        @keydown.space.prevent="playFromHistory(i, track.id)"
+        @keydown.enter.self.prevent="playFromHistory(i, track.id)"
+        @keydown.space.self.prevent="playFromHistory(i, track.id)"
+        @contextmenu.prevent="openPlayingTrackMenu($event, track)"
       >
         <CoverImage :src="coverSrc(track)" />
         <span class="col">
           <span class="title">{{ track.title }}</span>
           <span class="artist">{{ track.artistName }}</span>
         </span>
+        <button type="button" class="more" :aria-label="$t('menu.more')" :title="$t('menu.more')" @click.stop="openPlayingTrackMenu($event, track)">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
+        </button>
       </li>
     </ol>
 
@@ -36,7 +40,7 @@
           :class="{ dragging: preview !== null && pos === dragPos }"
           tabindex="0"
           @pointerdown="onRowPointerDown($event, pos)"
-          @contextmenu.prevent
+          @contextmenu.prevent="onRowMenu($event, entry)"
           @click="onRowClick(entry)"
           @keydown="onRowKeydown($event, entry, pos)"
         >
@@ -45,6 +49,9 @@
             <span class="title">{{ entry.track.title }}</span>
             <span class="artist">{{ entry.track.artistName }}</span>
           </span>
+          <button type="button" class="more" :aria-label="$t('menu.more')" :title="$t('menu.more')" @click.stop="onRowMenu($event, entry)">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
+          </button>
           <button filled="hollow" class="round" :aria-label="$t('player.removeFromQueue')" :title="$t('player.removeFromQueue')" @click.stop="removeFromQueue(entry.index, entry.track.id)">&times;</button>
         </li>
       </ol>
@@ -66,6 +73,7 @@ interface QueueEntry {
 const { t } = useI18n();
 const { state, playFromQueue, playFromHistory, removeFromQueue, moveInQueue, cycleRepeat, shuffleQueue } = useUnity();
 const historyEnabled = useHistoryEnabled();
+const { openPlayingTrackMenu } = useMediaMenu();
 // unique per instance: the page panel and the player bar's dropdown can both be mounted
 const hintId = useId();
 
@@ -255,6 +263,12 @@ function onRowClick(entry: QueueEntry) {
   playFromQueue(entry.index);
 }
 
+// right click, or the "..." button: a long press is how a touch screen starts a drag, and fires `contextmenu` as well
+function onRowMenu(e: MouseEvent, entry: QueueEntry) {
+  if (e.type === "contextmenu" && (e as PointerEvent).pointerType !== "mouse" && press) return;
+  void openPlayingTrackMenu(e, entry.track, { onRemoveFromQueue: () => void removeFromQueue(entry.index, entry.track.id) });
+}
+
 // keyboard equivalent of dragging: Alt + Up/Down moves the focused track, Delete removes it
 function onRowKeydown(e: KeyboardEvent, entry: QueueEntry, pos: number) {
   if (e.target !== e.currentTarget) return;
@@ -399,6 +413,26 @@ function focusRow(pos: number) {
   font-size: 1em;
   line-height: 1;
   flex-shrink: 0;
+}
+
+.queue-panel .more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  margin-inline: -8px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.queue-panel .more:focus-visible {
+  outline: 2px solid var(--np-text, #ffffff);
 }
 
 .queue-panel .empty {

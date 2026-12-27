@@ -9,6 +9,7 @@ import { CATEGORY_ORDER, compareNewestFirst, pickEditions, releaseCategory, type
 import { getSearchDeps } from "~~/server/utils/catalogSearch";
 import type { ReleaseSearch } from "~~/server/utils/search/types";
 import { assertMbid } from "~~/server/utils/ids";
+import { musicBrainzHttpError } from "~~/server/utils/musicbrainzHttp";
 import { enforceUpstreamLookupLimit } from "~~/server/utils/rateLimit";
 import { luceneQuote } from "~~/server/utils/musicbrainzRepository";
 
@@ -45,6 +46,14 @@ defineRouteMeta({
             },
             "401": {
                 description: "Not authenticated",
+                content: {
+                    "application/json": {
+                        schema: { $ref: "#/components/schemas/NuxtError" }
+                    }
+                }
+            },
+            "503": {
+                description: "MusicBrainz is busy or unreachable: this says nothing about the ID, ask again after Retry-After seconds",
                 content: {
                     "application/json": {
                         schema: { $ref: "#/components/schemas/NuxtError" }
@@ -115,8 +124,11 @@ const MAX_BROWSE_PAGES = 5;
 async function browseReleaseGroups(client: ReturnType<typeof getMusicBrainzRepository>, aid: string): Promise<IReleaseGroup[]> {
     const groups: IReleaseGroup[] = [];
     for (let page = 0; page < MAX_BROWSE_PAGES; page++) {
-        // the first page failing leaves an empty discography (as before); a later one just stops the listing there
-        const browsed = await client.browse("release-group", { artist: aid, limit: BROWSE_PAGE, offset: page * BROWSE_PAGE } as never, ["artist-credits"]).catch(() => null);
+        // the first page failing fails the whole page (an artist with nothing would be a lie); a later one just stops the listing there
+        const browsed = await client.browse("release-group", { artist: aid, limit: BROWSE_PAGE, offset: page * BROWSE_PAGE } as never, ["artist-credits"]).catch((error) => {
+            if (page === 0) throw error;
+            return null;
+        });
         if (!browsed) break;
         groups.push(...browsed["release-groups"]);
         const total = (browsed as unknown as { "release-group-count"?: number })["release-group-count"] ?? 0;
@@ -128,17 +140,35 @@ async function browseReleaseGroups(client: ReturnType<typeof getMusicBrainzRepos
 // words that make a release a Deluxe / Remaster edition, as the release search wants them
 const EDITION_QUERY = `release:(deluxe OR expanded OR remaster OR remastered OR ${luceneQuote("anniversary edition")} OR ${luceneQuote("special edition")} OR ${luceneQuote("extended edition")}) OR comment:(deluxe OR expanded OR remaster OR remastered)`;
 
+type EditionRelease = NonNullable<ReleaseSearch["releases"]>[number];
+
+async function searchEditions(aid: string): Promise<EditionRelease[]> {
+    const deps = getSearchDeps();
+    const found: EditionRelease[] = [];
+    for (let page = 0; page < 2; page++) {
+        const response = await deps.repo.request<ReleaseSearch>("/release", { query: `arid:${aid} AND status:official AND (${EDITION_QUERY})`, limit: 100, offset: page * 100 });
+        const releases = response.releases ?? [];
+        found.push(...releases);
+        if (releases.length < 100) break;
+    }
+    return found;
+}
+
+// how long the page, otherwise ready, still waits for its Deluxe / Remaster editions. The search carries on and is
+// cached, so they are there on the next visit
+const EDITIONS_MAX_WAIT_MS = 5000;
+
+function within<T>(promise: Promise<T>, maxWaitMs: number, late: T): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<T>((resolve) => { timer = setTimeout(() => resolve(late), maxWaitMs); });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 /** Never throws: without the editions the artist page is the plain discography. */
-async function findEditions(aid: string, groups: Map<string, GroupRef>) {
+async function findEditions(aid: string, search: Promise<EditionRelease[]>, groups: Map<string, GroupRef>) {
     const deps = getSearchDeps();
     try {
-        const found = [];
-        for (let page = 0; page < 2; page++) {
-            const response = await deps.repo.request<ReleaseSearch>("/release", { query: `arid:${aid} AND status:official AND (${EDITION_QUERY})`, limit: 100, offset: page * 100 });
-            const releases = response.releases ?? [];
-            found.push(...releases);
-            if (releases.length < 100) break;
-        }
+        const found = await search;
         const picks = pickEditions(found, groups, deps.config);
         // which of the picks really have a cover: the search payload says nothing about that
         const covered = new Set<string>();
@@ -161,13 +191,21 @@ export default defineEventHandler(async (event) => {
 
     const client = getMusicBrainzRepository();
 
-    const artist = await client.lookup("artist", aid, ["url-rels"]).catch(() => null);
-    if (!artist) {
-        throw createError({ statusCode: 404, statusMessage: "No artist found for that ID" });
-    }
+    // the discography is asked for along with the artist, not after: each request can need a few tries
+    const earlyGroups = browseReleaseGroups(client, aid);
+    earlyGroups.catch(() => undefined);
+
+    const artist = await client.lookup("artist", aid, ["url-rels"]).catch((error) => {
+        throw musicBrainzHttpError(event, error, "No artist found for that ID");
+    });
+    const editionSearch = searchEditions(artist.id);
+    editionSearch.catch(() => undefined);
 
     const [releaseGroups, info, image] = await Promise.all([
-        browseReleaseGroups(client, aid),
+        // a merged-away artist ID still resolves, but its music is under the ID that replaced it
+        (artist.id === aid ? earlyGroups : browseReleaseGroups(client, artist.id)).catch((error) => {
+            throw musicBrainzHttpError(event, error, "No artist found for that ID");
+        }),
         getArtistInfo(artist.name, aid),
         resolveArtistImage(aid, artist.name, artist.relations ?? [])
     ]);
@@ -200,7 +238,7 @@ export default defineEventHandler(async (event) => {
 
     // the Deluxe / Remaster edition of an album that is a release inside the album's release-group
     const groups = new Map<string, GroupRef>(releaseGroups.map((rg) => [rg.id, { id: rg.id, title: rg.title, category: releaseCategory(rg["primary-type"], rg["secondary-types"]) }]));
-    const editions = await findEditions(aid, groups);
+    const editions = await within(findEditions(aid, editionSearch, groups), EDITIONS_MAX_WAIT_MS, []);
 
     const byKind = new Map<string, ArtistRelease[]>();
     const add = (release: ArtistRelease, category: string) => byKind.set(category, [...(byKind.get(category) ?? []), release]);

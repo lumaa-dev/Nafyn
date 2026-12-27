@@ -1,6 +1,13 @@
 <template>
   <div class="libtracks bulk-page">
-    <h1>{{ $t('library.all.title') }}</h1>
+    <div class="title-row">
+      <h1>{{ $t('library.all.title') }}</h1>
+      <button type="button" class="filter-btn" :class="{ active: !!owner }" aria-haspopup="menu" :title="$t('library.all.filter')" :aria-label="filterLabel" @click="openFilter">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z" /></svg>
+      </button>
+      <span v-if="owner" class="filtered-by"><UserAvatar :user="owner" />{{ nameOf(owner) }}</span>
+      <ContextMenu ref="filterMenu" :items="filterItems" />
+    </div>
     <ol class="tracks" v-if="tracks.length > 0">
       <li
         v-for="track in tracks"
@@ -14,7 +21,12 @@
           <span class="title">{{ track.title }}</span>
           <span class="artist">{{ track.artistName }}</span>
         </span>
-        <span class="owners">{{ track.owners.map(o => o.username).join(', ') }}</span>
+        <span class="owners">
+          <span v-for="person in track.owners.slice(0, SHOWN_OWNERS)" :key="person.userId" class="owner" :title="person.username">
+            <UserAvatar :user="{ ...person, id: person.userId }" /><span>{{ person.username }}</span>
+          </span>
+          <span v-if="track.owners.length > SHOWN_OWNERS" class="more" :title="track.owners.map((o) => o.username).join(', ')">+{{ track.owners.length - SHOWN_OWNERS }}</span>
+        </span>
         <NuxtLink v-if="track.album" :to="`/a/${track.albumId}`" class="album" @click.stop>{{ track.album }}</NuxtLink>
         <span class="filesize" v-if="appearance.showFileSize">{{ track.fileSize != null ? formatBytes(track.fileSize) : '—' }}</span>
         <span class="duration" v-if="appearance.showDuration">{{ formatDuration(track.duration) }}</span>
@@ -24,11 +36,9 @@
       </li>
     </ol>
     <p class="empty" v-else-if="!initialLoading">{{ $t('library.all.empty') }}</p>
-    <LoadError :error="listError" />
-    <div ref="sentinel" class="scroll-sentinel" />
-    <p class="loading-more" v-if="loadingMore">{{ $t('common.loadingMore') }}</p>
+    <ListTail :list="list" />
 
-    <BulkBar :selecting="selecting" :count="count" :total="tracks.length" @start="start" @stop="stop" @select-all="toggleAll" @actions="onBulkActions" />
+    <BulkBar :selecting="selecting" :count="count" :total="list.total.value" :busy="selectingAll" @start="start" @stop="stop" @select-all="onSelectAll" @actions="onBulkActions" />
   </div>
 </template>
 
@@ -38,22 +48,74 @@ import type { MenuChange } from '~/composables/useMediaMenu';
 import { useAppearanceSettings } from '~/composables/useAppearanceSettings';
 import { useAuthToken } from '~/composables/useAuthToken';
 
-type AllMediaRow = MediaRow & { owners: { userId: string; username: string }[] };
+import ContextMenu, { type ContextMenuItem } from '~/components/ContextMenu.vue';
+import UserAvatar from '~/components/UserAvatar.vue';
+
+interface Person { username: string, displayName: string | null, avatar: string | null }
+type AllMediaRow = MediaRow & { owners: (Person & { userId: string })[] };
+type Owner = Person & { id: string, tracks: number };
+
+// how many of a track's owners are written on its row
+const SHOWN_OWNERS = 2;
 
 const { token } = useAuthToken();
 const appearance = useAppearanceSettings();
 const { user: me, ensureLoaded } = useCurrentUser();
 await ensureLoaded();
 
-const { items: tracks, error: listError, initialLoading, loadingMore, sentinel, loadMore, reset } = useInfiniteList<AllMediaRow>((page, limit) => {
+// the account the list is narrowed to, null = everyone
+const owner = ref<Owner | null>(null);
+
+const list = useInfiniteList<AllMediaRow>((page, limit) => {
   return token.value
-    ? $fetch("/api/v1/library/all", { headers: { Authorization: token.value }, query: { page, limit } })
+    ? $fetch("/api/v1/library/all", { headers: { Authorization: token.value }, query: { page, limit, user: owner.value?.id } })
     : Promise.resolve({ items: [], page, limit, total: 0, hasMore: false });
 });
+const { items: tracks, initialLoading, loadMore, reset } = list;
 await loadMore();
 
 const { openMenu, openBulkMenu } = useMediaMenu();
-const { selecting, selectedIds, count, isSelected, toggle, selectAll, clear, start, stop, retain } = useBulkSelect();
+const { selecting, selectedIds, count, selectingAll, toggleAll, isSelected, toggle, start, stop, retain } = useBulkSelect();
+
+// everyone with a library, fetched when the filter is first opened
+const owners = ref<Owner[]>([]);
+const filterMenu = ref<InstanceType<typeof ContextMenu> | null>(null);
+
+function nameOf(person: Person): string {
+  return person.displayName || person.username;
+}
+
+const filterLabel = computed(() => owner.value ? `${$t('library.all.filter')}: ${nameOf(owner.value)}` : $t('library.all.filter'));
+
+const filterItems = computed<ContextMenuItem[]>(() => [
+  { label: $t('requests.filter.everyone'), checked: !owner.value, action: () => setOwner(null) },
+  { label: "", separator: true },
+  ...owners.value.map((person) => ({
+    label: person.id === me.value?.id ? $t('requests.filter.you', { name: nameOf(person) }) : nameOf(person),
+    checked: owner.value?.id === person.id,
+    action: () => setOwner(person)
+  }))
+]);
+
+async function openFilter(e: MouseEvent) {
+  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  if (owners.value.length === 0 && token.value) {
+    try {
+      owners.value = await $fetch<Owner[]>("/api/v1/library/owners", { headers: { Authorization: token.value } });
+    } catch (err) {
+      useToast().sendError($t('library.all.filter'), err, $t('common.error'));
+      return;
+    }
+  }
+  filterMenu.value?.openAt(rect.left, rect.bottom + 4);
+}
+
+async function setOwner(next: Owner | null) {
+  if (owner.value?.id === next?.id) return;
+  owner.value = next;
+  await reset();
+  retain(tracks.value.map((track) => track.id));
+}
 
 // the same menu as everywhere, in the admin flavour: every owner's library can be cleaned separately, the picker
 // lists every playlist, and a music manager can edit what they don't own
@@ -67,9 +129,8 @@ function onChanged(change: MenuChange) {
   }
 }
 
-function toggleAll() {
-  if (count.value >= tracks.value.length) clear();
-  else selectAll(tracks.value.map((track) => track.id));
+function onSelectAll() {
+  void toggleAll(list, () => tracks.value.map((track) => track.id));
 }
 
 function onContextMenu(e: MouseEvent, track: AllMediaRow) {
@@ -89,19 +150,43 @@ function onBulkActions(e: MouseEvent) {
   max-width: 1200px;
 }
 
+/* a div, not a <header>: Header.vue's unscoped bare `header {}` rule would turn it into a second fixed bar */
+.libtracks .title-row {
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.libtracks .filter-btn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #ffffffae;
+  border-radius: 50%;
+  color: #ffffffae;
+  transition: background 0.2s ease-out, color 0.2s ease-out;
+}
+
+.libtracks .filter-btn:hover,
+.libtracks .filter-btn.active {
+  background: #ffffffae;
+  color: #000;
+}
+
+.libtracks .filtered-by {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .libtracks .empty {
   color: var(--tint-fg, #ffffffae);
-}
-
-.libtracks .scroll-sentinel {
-  height: 1px;
-}
-
-.libtracks .loading-more {
-  text-align: center;
-  color: var(--tint-fg, #ffffffae);
-  font-size: 0.8em;
-  padding: 10px 0;
 }
 
 .libtracks .tracks {
@@ -150,12 +235,33 @@ function onBulkActions(e: MouseEvent) {
 }
 
 .libtracks .tracks .owners {
-  max-width: 160px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  max-width: 280px;
   font-size: 0.75em;
   color: var(--tint-fg, #ffffffae);
+}
+
+.libtracks .tracks .owner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.libtracks .tracks .owner > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* the row's cover rule (`.tracks img`) must not reach the pictures of people */
+.libtracks .tracks .owner .user-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
 }
 
 .libtracks .tracks .album {
@@ -191,7 +297,12 @@ function onBulkActions(e: MouseEvent) {
 
 @media screen and (max-width: 800px) {
 
-  .libtracks .tracks .album, .libtracks .tracks .owners, .libtracks .tracks .filesize {
+  .libtracks .tracks .album, .libtracks .tracks .filesize {
+    display: none;
+  }
+
+  /* on a phone only the pictures: the names are one tap away, in the row's menu */
+  .libtracks .tracks .owner > span:last-child {
     display: none;
   }
 

@@ -7,6 +7,9 @@ import {
     verifyRegistrationResponse,
     verifyAuthenticationResponse
 } from "@simplewebauthn/server";
+import { verifyPurposeToken } from "./jwt";
+import { requireAuthToken } from "./requireAuth";
+import { isSessionRevoked } from "./sessionCache";
 
 export const RP_NAME = "Nafyn";
 
@@ -24,6 +27,19 @@ export function rpIdFromEvent(event: H3Event): string {
 export function originFromEvent(event: H3Event): string {
     const url = getRequestURL(event);
     return `${url.protocol}//${url.host}`;
+}
+
+export const PASSKEY_TICKET = "passkey-registration";
+
+// who a passkey is being added for: a login, or the ticket an app opened the /passkey page with
+// (passkeys/app-ticket.post.ts), good as long as the app's own login is
+export async function requirePasskeyOwner(event: H3Event): Promise<string> {
+    const bearer = getHeader(event, "Authorization")?.replace(/^Bearer /, "").trim() ?? "";
+    const ticket = verifyPurposeToken(PASSKEY_TICKET, bearer);
+    if (typeof ticket?.userId === "string" && typeof ticket.session === "string" && !await isSessionRevoked(ticket.session)) {
+        return ticket.userId;
+    }
+    return (await requireAuthToken(event)).sub;
 }
 
 export { generateRegistrationOptions, generateAuthenticationOptions, verifyRegistrationResponse, verifyAuthenticationResponse };

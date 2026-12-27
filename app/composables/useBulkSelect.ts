@@ -8,8 +8,11 @@ export function useBulkSelect() {
 
   const count = computed(() => selectedIds.value.length);
 
+  // a set: with a whole library selected, every row asks on every render
+  const selectedSet = computed(() => new Set(selectedIds.value));
+
   function isSelected(id: string): boolean {
-    return selectedIds.value.includes(id);
+    return selectedSet.value.has(id);
   }
 
   function toggle(id: string) {
@@ -18,6 +21,29 @@ export function useBulkSelect() {
 
   function selectAll(ids: string[]) {
     selectedIds.value = [...ids];
+  }
+
+  /** "Select all" is loading the rest of the list */
+  const selectingAll = ref(false);
+
+  /**
+   * The "Select all" / "Select none" button of an infinite list: everything the list holds on the server, not only
+   * what has been scrolled into view so far - the rest is loaded first.
+   */
+  async function toggleAll(list: { total: Ref<number>, loadAll: () => Promise<boolean> }, ids: () => string[]) {
+    if (selectingAll.value) return;
+    if (count.value > 0 && count.value >= list.total.value) return clear();
+
+    // what is here already shows as selected at once
+    selectAll(ids());
+    selectingAll.value = true;
+    try {
+      await list.loadAll();
+      // left select mode meanwhile
+      if (selecting.value) selectAll(ids());
+    } finally {
+      selectingAll.value = false;
+    }
   }
 
   function clear() {
@@ -40,5 +66,5 @@ export function useBulkSelect() {
     selectedIds.value = selectedIds.value.filter((id) => keep.has(id));
   }
 
-  return { selecting, selectedIds, count, isSelected, toggle, selectAll, clear, start, stop, retain };
+  return { selecting, selectedIds, selectingAll, count, toggleAll, isSelected, toggle, selectAll, clear, start, stop, retain };
 }

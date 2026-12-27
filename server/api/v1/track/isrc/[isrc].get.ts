@@ -5,7 +5,8 @@ import type { MediaInfo } from "~~/server/entity/media/MediaInfo";
 import type { ArtistInfo } from "~~/server/entity/media/ArtistInfo";
 import type { IRecording, RecordingIncludes } from "musicbrainz-api";
 import { pickCanonicalRelease } from "~~/server/utils/release";
-import { getImageColors } from "~~/server/utils/imageColors";
+import { getImageColorsWithin } from "~~/server/utils/imageColors";
+import { musicBrainzHttpError } from "~~/server/utils/musicbrainzHttp";
 import { enforceUpstreamLookupLimit } from "~~/server/utils/rateLimit";
 
 
@@ -146,9 +147,7 @@ export default defineEventHandler(async (event) => {
         recording = await client.lookup("recording", resolved.recordingId, TRACK_LOOKUP_INC as RecordingIncludes[]);
     } catch (error) {
         if (error instanceof MusicBrainzError) {
-            if (error.status === 404 || error.status === 400) throw createError({ statusCode: 404, statusMessage: "No song found for ISRC " + isrc });
-            setResponseHeader(event, "Retry-After", 30);
-            throw createError({ statusCode: 503, statusMessage: "MusicBrainz is unavailable, try again later" });
+            throw musicBrainzHttpError(event, error, "No song found for ISRC " + isrc);
         }
         throw error;
     }
@@ -163,7 +162,7 @@ export default defineEventHandler(async (event) => {
         : "Unknown Artist";
 
     const coverArt = release?.id ? `https://coverartarchive.org/release/${release.id}/front-250` : null;
-    const { imageColors, textColor } = await getImageColors({ coverArtUrl: coverArt });
+    const { imageColors, textColor } = await getImageColorsWithin({ coverArtUrl: coverArt });
 
     const media: MediaInfo = {
         id: recording.id,

@@ -8,6 +8,7 @@
           <NuxtLink v-if="detail.album.artistMbid" class="artist-link" :to="`/ar/${detail.album.artistMbid}`">{{ detail.album.artistName }}</NuxtLink>
           <template v-else>{{ detail.album.artistName }}</template>
         </p>
+        <p class="stats">{{ $t('playlist.embed.trackCount', { count: tracks.length }, tracks.length) }}<template v-if="albumDuration > 0"> &middot; {{ totalDuration(albumDuration) }}</template></p>
         <div class="actions">
           <button type="button" filled :disabled="tracks.length === 0" @click="playAll">{{ $t('playlist.play') }}</button>
           <button type="button" filled :disabled="tracks.length === 0" @click="shuffleAll">{{ $t('playlist.shuffle') }}</button>
@@ -66,6 +67,8 @@ const { data: detail, error } = await useAsyncData<LibraryAlbumDetail>(`library-
 });
 
 const tracks = computed<MediaRow[]>(() => detail.value?.tracks ?? []);
+const totalDuration = useTotalDuration();
+const albumDuration = computed(() => tracks.value.reduce((sum, track) => sum + track.duration, 0));
 
 // the tracks are already ordered disc by disc; a row with no disc is on disc 1. A disc header is only drawn
 // when the owned tracks span more than one disc, and an unnamed disc reads "Disc N".
@@ -166,6 +169,11 @@ useCoverTint(() => detail.value?.album as (AlbumRow & { imageColors?: string[], 
 
 .libalbum .meta .artist {
   font-family: "Instrument-Italic";
+}
+
+.libalbum .meta .stats {
+  font-size: 0.85em;
+  color: var(--tint-fg, #ffffffae);
 }
 
 .libalbum .actions {

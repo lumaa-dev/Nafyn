@@ -7,7 +7,9 @@ export type LibrarySort = typeof LIBRARY_SORTS[number];
 export interface LibraryListOptions {
     /** Free text; every word has to be found (in the title, artist or album). */
     query?: string,
-    sort?: LibrarySort
+    sort?: LibrarySort,
+    /** Tracks only: leaves out what this playlist already holds ("Add tracks"). */
+    notInPlaylist?: string
 }
 
 const MAX_QUERY_LENGTH = 100;

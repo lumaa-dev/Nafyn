@@ -8,6 +8,7 @@
 		</TransitionGroup>
 		<NowPlaying v-if="hasToken && route.path !== '/now-playing'" />
 		<MediaMenuHost v-if="hasToken" />
+		<PasswordRequestPrompt v-if="hasToken" />
 	</div>
 </template>
 
@@ -550,6 +551,7 @@ import Header from "./components/Header.vue";
 import Sidebar from "./components/Sidebar.vue";
 import ToastPill from "./components/ToastPill.vue";
 import NowPlaying from "./components/NowPlaying.vue";
+import PasswordRequestPrompt from "./components/PasswordRequestPrompt.vue";
 import { useAuthToken, isTokenExpired } from "./composables/useAuthToken";
 import { appLinkFor } from "./utils/appLink";
 
@@ -567,7 +569,8 @@ const hasToken = ref(await checkTokenValidity(tokenCookie.value ?? ""));
 function redirectIfLoggedOut() {
 	// /privacy sits with login/register: GDPR art. 13 means the notice has to be readable *before* anyone
 	// hands over data, so bouncing a logged-out visitor off it would defeat its whole purpose
-	const isNotLogging = route.path !== "/login" && route.path !== "/register" && route.path !== "/privacy";
+	// /passkey is where the apps log in (pages/passkey.vue): the browser they open has no login of its own
+	const isNotLogging = !["/login", "/register", "/privacy", "/passkey"].includes(route.path);
 	const isViewingPlaylist = route.path.includes("/l/playlist");
 	// a user's profile (/u/<username>) is public, like a public playlist
 	const isViewingProfile = route.path.startsWith("/u/");

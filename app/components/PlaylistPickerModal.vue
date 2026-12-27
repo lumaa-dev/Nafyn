@@ -46,6 +46,8 @@ const playlists = ref<PlaylistRow[]>([]);
 const selected = ref(new Set<string>());
 const saving = ref(false);
 
+const TRACKS_PER_ADD = 500;
+
 watch(() => props.modelValue, async (isOpen) => {
   if (!isOpen) return;
   selected.value = new Set();
@@ -85,11 +87,14 @@ async function addToSelected() {
   let lastError: unknown = null;
   for (const playlistId of selected.value) {
     try {
-      await $fetch(`/api/v1/playlist/${playlistId}/tracks`, {
-        method: "POST",
-        headers: { Authorization: token },
-        body: { mediaIds: props.mediaIds }
-      });
+      // MAX_TRACKS_PER_ADD in the route: a whole library selected goes in several calls
+      for (let at = 0; at < props.mediaIds.length; at += TRACKS_PER_ADD) {
+        await $fetch(`/api/v1/playlist/${playlistId}/tracks`, {
+          method: "POST",
+          headers: { Authorization: token },
+          body: { mediaIds: props.mediaIds.slice(at, at + TRACKS_PER_ADD) }
+        });
+      }
     } catch (e) {
       failed.add(playlistId);
       lastError = e;

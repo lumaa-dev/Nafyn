@@ -73,6 +73,31 @@ describe("MusicBrainzRepository", () => {
         expect(h.sleeps).toEqual([7000]);
     });
 
+    test("a 503 of the allowance everybody shares is retried at a steady pace and holds nobody back", async () => {
+        const shared: TransportResponse = { ...busy(), retryAfter: 1, sharedLimit: true };
+        const h = harness([shared, shared, shared, shared, ok({ done: true })], { minIntervalMs: 1000, retryBaseMs: 1000 });
+        expect(await h.repo.request("/x")).toEqual({ done: true });
+        expect(h.sleeps).toEqual([1000, 1000, 1000, 1000]);
+    });
+
+    test("an expired lookup is answered at once and refreshed in the background; a search is not", async () => {
+        const h = harness([ok({ v: 1 }), ok({ v: 2 }), ok({ v: 3 }), ok({ v: 4 })], { minIntervalMs: 0, lookupTtlMs: 1000, lookupStaleMs: 10_000, searchTtlMs: 1000 });
+        const lookup = () => h.repo.lookup("artist", "x") as Promise<unknown>;
+        expect(await lookup()).toEqual({ v: 1 });
+        h.advance(2000);
+        expect(await lookup()).toEqual({ v: 1 });
+        await Bun.sleep(0);
+        expect(await lookup()).toEqual({ v: 2 });
+        expect(h.urls).toHaveLength(2);
+        h.advance(20_000);
+        expect(await lookup()).toEqual({ v: 3 });
+
+        await h.repo.request("/s");
+        h.advance(2000);
+        await h.repo.request("/s");
+        expect(h.urls).toHaveLength(5);
+    });
+
     test("network errors are retried, 404 and 400 are not", async () => {
         const net = harness([new Error("socket hang up"), ok()], { minIntervalMs: 0 });
         await net.repo.request("/x");

@@ -187,6 +187,20 @@ function remember(key: string, value: ImageColorsResult, ttlMs: number): void {
     cache.set(key, { value, expiresAtMs: Date.now() + ttlMs });
 }
 
+/**
+ * `getImageColors`, but not for longer than `maxWaitMs`: a cover nobody has asked for yet can take the archive 20
+ * seconds, and a page's text must not wait for its colour. The extraction carries on, so the next visit has it.
+ */
+export async function getImageColorsWithin(source: CoverSource, maxWaitMs = 2500): Promise<ImageColorsResult> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<ImageColorsResult>((resolve) => { timer = setTimeout(() => resolve(DEFAULT_RESULT), maxWaitMs); });
+    try {
+        return await Promise.race([getImageColors(source), late]);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 // the first of several covers that yields colors: an album's tracks do not all carry the same cover (an
 // uploaded one on a single track, a different release's cover on another), and the one `MIN()` happened to pick
 // may be the one the archive does not have

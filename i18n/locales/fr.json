@@ -55,6 +55,7 @@
     },
     "all": {
       "title": "Bibliothèque de tous",
+      "filter": "Filtrer par utilisateur",
       "empty": "Aucun titre n'a encore été téléchargé.",
       "removeFrom": "Retirer de la bibliothèque de {username}"
     },
@@ -317,7 +318,7 @@
       "username": "Nom d'utilisateur",
       "copy": "Copier",
       "copied": "Copié dans le presse-papiers",
-      "passwordNote": "Votre mot de passe Nafyn habituel fonctionne pour la connexion par mot de passe. Pour la connexion par jeton, générez un jeton API ci-dessous et utilisez-le comme mot de passe.",
+      "passwordNote": "Votre mot de passe Nafyn habituel fonctionne pour la connexion par mot de passe. Pour la connexion par jeton, générez un jeton API ci-dessous et utilisez-le comme mot de passe. Avec les codes à deux facteurs activés, seul un jeton API fonctionne.",
       "tokens": {
         "title": "Jetons API",
         "intro": "Mots de passe d'application pour les clients tiers. Requis pour la connexion Subsonic par jeton (votre mot de passe réel ne peut pas y être utilisé) ; fonctionnent aussi comme mot de passe classique.",
@@ -367,7 +368,7 @@
       "history": {
         "title": "Historique d'écoute",
         "label": "Utiliser l'historique d'écoute",
-        "on": "Activé - vos écoutes sont enregistrées et alimentent vos statistiques",
+        "on": "Activé - vos écoutes sont enregistrées et alimentent vos statistiques et « Jamais écoutés » dans Découvrir",
         "off": "Désactivé - rien n'est enregistré",
         "note": "Désactiver arrête immédiatement l'enregistrement des nouvelles écoutes. Cela ne supprime pas ce qui existe déjà."
       },
@@ -553,7 +554,8 @@
       "title": "Ajouter des titres",
       "empty": "Votre bibliothèque n'a plus de titre à ajouter.",
       "added": "Titre ajouté",
-      "error": "Impossible d'ajouter le titre"
+      "error": "Impossible d'ajouter le titre",
+      "add": "Ajouter {title}"
     },
     "embed": {
       "trackCount": "{count} titre | {count} titres",
@@ -895,7 +897,8 @@
       "jump_back_in": "Reprendre",
       "rediscover": "Redécouvrir",
       "playlists": "Vos playlists",
-      "highlights": "À la une"
+      "highlights": "À la une",
+      "never_listened": "Jamais écoutés"
     },
     "why": {
       "because_artist": "Parce que vous écoutez {subject}",
@@ -1015,5 +1018,67 @@
       "readOnly": "Tous les titres mis à la une, du plus récent au plus ancien. Personne ne peut les retirer ni les réordonner.",
       "empty": "Aucun titre n'a encore été mis à la une."
     }
+  },
+  "twoFactor": {
+    "title": "Codes à deux facteurs",
+    "intro": "Une application d'authentification donne un nouveau code à 6 chiffres toutes les 30 secondes, demandé après votre mot de passe. Les clés d'accès n'en ont pas besoin.",
+    "on": "Activés depuis le {date}. Les applications qui utilisent l'API Subsonic doivent se connecter avec un jeton API au lieu de votre mot de passe.",
+    "off": "Désactivés. Une fois activés, les applications qui utilisent l'API Subsonic doivent se connecter avec un jeton API au lieu de votre mot de passe.",
+    "setUp": "Configurer",
+    "turnOff": "Désactiver",
+    "qr": "QR code à scanner avec une application d'authentification",
+    "scan": "Scannez ce code avec votre application d'authentification, ou saisissez-y la clé ci-dessous. Entrez ensuite le code affiché.",
+    "secret": "Clé",
+    "openApp": "Ouvrir dans une application d'authentification sur cet appareil",
+    "code": "Code à 6 chiffres",
+    "confirm": "Activer",
+    "turnedOn": "Codes à deux facteurs activés",
+    "turnedOff": "Codes à deux facteurs désactivés",
+    "loginHint": "Entrez le code affiché par votre application d'authentification."
+  },
+  "password": {
+    "title": "Mot de passe",
+    "account": "Votre mot de passe",
+    "current": "Mot de passe actuel",
+    "new": "Nouveau mot de passe",
+    "repeat": "Nouveau mot de passe, encore",
+    "rule": "Au moins 8 caractères.",
+    "mismatch": "Les deux mots de passe sont différents.",
+    "signOutOthers": "Déconnecter mes autres appareils",
+    "submit": "Changer le mot de passe",
+    "changed": "Mot de passe changé",
+    "request": {
+      "title": "Changer votre mot de passe ?",
+      "body": "« {device} » n'arrive pas à se connecter à votre compte et demande un nouveau mot de passe. Si c'est vous, choisissez-le ici. Sinon, ignorez la demande : rien ne change.",
+      "dismiss": "Ce n'est pas moi"
+    },
+    "forgot": {
+      "link": "Mot de passe oublié ?",
+      "title": "Mot de passe oublié ?",
+      "intro": "De quel compte s'agit-il ?",
+      "next": "Continuer",
+      "choose": "Comment voulez-vous prouver que c'est vous ?",
+      "useSession": "Un appareil connecté",
+      "useTotp": "Un code à deux facteurs",
+      "none": "Ce compte n'est connecté nulle part et n'a pas de codes à deux facteurs. Demandez de l'aide à l'administrateur de cette instance.",
+      "back": "Un autre compte",
+      "waiting": "Ouvrez Nafyn sur le dernier appareil utilisé, et choisissez-y le nouveau mot de passe. Cette demande expire après 10 minutes.",
+      "dismissed": "La demande a été refusée sur l'autre appareil.",
+      "expired": "Personne n'a répondu sur l'autre appareil.",
+      "again": "Redemander",
+      "totp": "Entrez le code affiché par votre application d'authentification, puis le nouveau mot de passe.",
+      "changed": "Mot de passe changé, connectez-vous avec"
+    }
+  },
+  "passkeyPage": {
+    "loginTitle": "Se connecter à l'application",
+    "addTitle": "Ajouter une clé d'accès",
+    "loginIntro": "Utilisez la clé d'accès de votre compte Nafyn.",
+    "addIntro": "Elle est enregistrée sur cet appareil ou dans votre gestionnaire de mots de passe, et fonctionne sur le web et dans les applications.",
+    "continue": "Utiliser une clé d'accès",
+    "done": "C'est fait, vous pouvez retourner à l'application.",
+    "return": "Retourner à l'application",
+    "invalid": "Cette page est ouverte par l'application Nafyn. Recommencez depuis celle-ci.",
+    "error": "Cela n'a pas fonctionné, réessayez"
   }
 }

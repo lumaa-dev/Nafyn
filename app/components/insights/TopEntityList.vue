@@ -13,7 +13,8 @@
           <span class="title">{{ entity.title ?? $t('insights.unknownEntity') }}</span>
           <span class="artist">{{ entity.subtitle ?? '' }}</span>
         </span>
-        <span class="metric">{{ metricFor(entity) }}</span>
+        <!-- time listened, for every kind: it is what the lists are ordered by, a play count next to it looked out of order -->
+        <span class="metric">{{ $t('insights.metric.minutes', { count: entity.minutes.toLocaleString() }) }}</span>
       </component>
     </li>
   </ol>
@@ -38,7 +39,6 @@ export interface RankedEntity {
 
 const props = defineProps<{
   entities: RankedEntity[],
-  metric?: "plays" | "minutes",
   showCover?: boolean,
   /** ids still present in the user's library; entries outside it render unlinked */
   availableIds?: Set<string>
@@ -64,12 +64,6 @@ function coverFor(entity: RankedEntity): string | null {
     return `${entity.cover}&token=${encodeURIComponent(authToken.value ?? "")}`;
   }
   return entity.cover;
-}
-
-function metricFor(entity: RankedEntity): string {
-  return props.metric === "minutes"
-    ? $t('insights.metric.minutes', { count: entity.minutes })
-    : $t('insights.metric.plays', { count: entity.playCount });
 }
 </script>
 

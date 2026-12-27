@@ -12,6 +12,7 @@
           <NuxtLink v-if="typeof album.artist !== 'string' && album.artist.musicbrainzId" class="artist-link" :to="`/ar/${album.artist.musicbrainzId}`">{{ album.artist.name }}</NuxtLink>
           <template v-else>{{ typeof album.artist == "string" ? album.artist : album.artist.name }}</template>
         </p>
+        <p class="stats">{{ $t('playlist.embed.trackCount', { count: album.tracks.length }, album.tracks.length) }}<template v-if="albumDuration > 0"> &middot; {{ totalDuration(albumDuration) }}</template></p>
         <p class="description" v-if="album.description">{{ album.description }}</p>
         <div class="upcoming" v-if="!album.released">
           <span class="label">{{ $t('upcoming.label') }}</span>
@@ -129,6 +130,9 @@ const discGroups = computed(() => {
     tracks: current.tracks.filter((track) => track.discNumber === disc.number)
   }));
 });
+
+const totalDuration = useTotalDuration();
+const albumDuration = computed(() => album.value?.tracks.reduce((sum, track) => sum + track.duration, 0) ?? 0);
 
 const albumMediaIds = computed(() => album.value?.tracks.map((t) => t.mediaId).filter((id): id is string => id !== null) ?? []);
 
@@ -353,6 +357,10 @@ await useCatalogPreview(() => {
 
 .album .artist {
   font-family: "Instrument-Italic";
+}
+
+.album .stats {
+  font-size: 0.85em;
 }
 
 .album .details {

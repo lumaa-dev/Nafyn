@@ -27,15 +27,28 @@ const DEMUXER_BY_EXTENSION: Record<string, string> = {
     ".mp3": "mp3",
     ".flac": "flac",
     ".ogg": "ogg",
-    ".wav": "wav"
+    ".wav": "wav",
+    // it never follows references to other files: ffmpeg keeps `enable_drefs` off by default
+    ".m4a": "mov"
 };
 
-// remuxes (no re-encode) `inputPath` into `outputPath` with fresh metadata from MusicBrainz, dropping whatever tags the source file came with
+// An .m4a holds AAC, which every player reads, or ALAC, which only Apple's do: ALAC is written as FLAC (`.flac`
+// output), the same samples in a format everybody plays.
+function codecOptions(input: string, output: string): string[] {
+    if (input !== ".m4a") return ["-codec", "copy"];
+    // audio only: an embedded cover or a chapter list is another track in this container
+    if (output === ".flac") return ["-map", "0:a:0", "-codec:a", "flac"];
+    // the seek table goes first, so that a player has it from the first bytes
+    return ["-map", "0:a:0", "-codec", "copy", "-movflags", "+faststart"];
+}
+
+// remuxes (no re-encode, see codecOptions for the one exception) `inputPath` into `outputPath` with fresh metadata from MusicBrainz, dropping whatever tags the source file came with
 export function tagAudioFile(inputPath: string, outputPath: string, tags: AudioTags): Promise<void> {
     return new Promise((resolve, reject) => {
-        const demuxer = DEMUXER_BY_EXTENSION[extname(inputPath).toLowerCase()];
+        const extension = extname(inputPath).toLowerCase();
+        const demuxer = DEMUXER_BY_EXTENSION[extension];
         if (!demuxer) {
-            reject(new Error(`Refusing to remux an unsupported audio format (${extname(inputPath)})`));
+            reject(new Error(`Refusing to remux an unsupported audio format (${extension})`));
             return;
         }
 
@@ -44,7 +57,7 @@ export function tagAudioFile(inputPath: string, outputPath: string, tags: AudioT
         // own argument (spread) disables that and keeps metadata values like "Daft Punk" intact
         const command = ffmpeg(inputPath).inputFormat(demuxer).outputOptions(
             "-map_metadata", "-1",
-            "-codec", "copy",
+            ...codecOptions(extension, extname(outputPath).toLowerCase()),
             "-metadata", `title=${tags.title}`,
             "-metadata", `artist=${tags.artist}`
         );

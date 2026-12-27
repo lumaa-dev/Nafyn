@@ -341,6 +341,10 @@ export async function userOwnsAlbum(userId: string, albumId: string): Promise<bo
 // every word of the search has to appear in the track's title, artist or album
 function trackSearchClause(options: LibraryListOptions | undefined, params: unknown[]): string {
     let clause = "";
+    if (options?.notInPlaylist) {
+        clause += ` AND NOT EXISTS (SELECT 1 FROM playlist_entries pe WHERE pe.playlistId = ? AND pe.mediaId = media.id)`;
+        params.push(options.notInPlaylist);
+    }
     for (const word of searchWords(options?.query)) {
         clause += ` AND (media.title LIKE ? OR media.artistName LIKE ? OR media.album LIKE ?)`;
         const pattern = likePattern(word);
@@ -540,6 +544,31 @@ export async function getArtistsOfUser(userId: string): Promise<ArtistRow[]> {
         GROUP BY COALESCE(media.artistMbid, media.artistName)
         ORDER BY name ASC
     `).all(userId) as ArtistRow[];
+}
+
+// tracks of the user's own library (never a shared playlist's) they have not played once, at most `limit`: a random
+// pick that stays the same for the whole `day`, so the section doesn't change at every visit. Only an account that
+// keeps its listening history can be told what it never played: callers check that first.
+export async function getNeverPlayedOfUser(userId: string, limit: number, day: string): Promise<MediaRow[]> {
+    // the monthly rows outlive the raw events (pruned after three years); the events have what was played since the
+    // last roll-up
+    return await getLibrariesDb().prepare(`
+        SELECT media.*
+        FROM library_entries
+        JOIN media ON media.id = library_entries.mediaId
+        WHERE library_entries.userId = :userId
+          AND NOT EXISTS (SELECT 1 FROM play_events WHERE play_events.user_id = :userId AND play_events.track_id = media.id)
+          AND NOT EXISTS (
+              SELECT 1 FROM user_entity_stats_monthly AS stats
+              WHERE stats.user_id = :userId AND stats.entity_type = 'track' AND stats.entity_id = media.id
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM recently_played
+              WHERE recently_played.userId = :userId AND recently_played.type = 'track' AND recently_played.refId = media.id
+          )
+        ORDER BY SHA2(CONCAT(media.id, :day), 256), media.id
+        LIMIT ${sqlInt(limit)}
+    `).all({ userId, day }) as MediaRow[];
 }
 
 // single ArtistRow (see getArtistsOfUser for the id scheme), scoped to what the user owns
@@ -754,14 +783,17 @@ export async function updateMediaFileSize(mediaId: string, fileSize: number): Pr
     await getLibrariesDb().prepare(`UPDATE media SET fileSize = ? WHERE id = ?`).run(fileSize, mediaId);
 }
 
+const OWNED_BY_JOIN = `JOIN library_entries ON library_entries.mediaId = media.id AND library_entries.userId = ?`;
+
 // every media row plus the userIds that own a library entry for it, for the MANAGE_MUSIC "everyone's library" view
-export async function getAllMediaWithOwners(limit?: number, offset?: number): Promise<(MediaRow & { ownerIds: string[] })[]> {
-    let sql = `SELECT * FROM media ORDER BY addedAt DESC, id ASC`;
+// (`ownedBy` narrows it to what one account has in its library)
+export async function getAllMediaWithOwners(limit?: number, offset?: number, ownedBy?: string | null): Promise<(MediaRow & { ownerIds: string[] })[]> {
+    let sql = `SELECT media.* FROM media ${ownedBy ? OWNED_BY_JOIN : ""} ORDER BY media.addedAt DESC, media.id ASC`;
     if (limit !== undefined) {
         sql += ` LIMIT ${sqlInt(limit)} OFFSET ${sqlInt(offset ?? 0)}`;
     }
 
-    const media = await getLibrariesDb().prepare(sql).all() as MediaRow[];
+    const media = await getLibrariesDb().prepare(sql).all(...(ownedBy ? [ownedBy] : [])) as MediaRow[];
     if (media.length === 0) return [];
 
     // only pull ownership for the media rows on this page, not the whole table
@@ -780,8 +812,9 @@ export async function getAllMediaWithOwners(limit?: number, offset?: number): Pr
     return media.map((row) => ({ ...row, ownerIds: ownersByMedia.get(row.id) ?? [] }));
 }
 
-export async function countAllMedia(): Promise<number> {
-    const row = await getLibrariesDb().prepare(`SELECT COUNT(*) AS count FROM media`).get() as { count: number };
+export async function countAllMedia(ownedBy?: string | null): Promise<number> {
+    const row = await getLibrariesDb().prepare(`SELECT COUNT(*) AS count FROM media ${ownedBy ? OWNED_BY_JOIN : ""}`)
+        .get(...(ownedBy ? [ownedBy] : [])) as { count: number };
     return Number(row.count);
 }
 

@@ -43,7 +43,7 @@
             <span class="title">{{ entry.title ?? $t('insights.unknownEntity') }}</span>
             <span class="artist">{{ entry.subtitle ?? '' }}</span>
           </span>
-          <span class="plays">{{ $t('insights.metric.plays', { count: entry.playCount }) }}</span>
+          <span class="minutes">{{ $t('insights.metric.minutes', { count: entry.minutes.toLocaleString() }) }}</span>
           <button
             v-if="entry.available"
             type="button"
@@ -255,7 +255,7 @@ watch(() => route.params.year, load);
 .replay .title { font-size: 0.85em; }
 .replay .tracks .artist { font-size: 0.65em; color: var(--tint-fg, #ffffffae); }
 
-.replay .plays {
+.replay .minutes {
   font-family: var(--font-discy);
   font-size: 0.7em;
   color: var(--tint-fg, #ffffffae);
@@ -292,6 +292,5 @@ watch(() => route.params.year, load);
   }
 
   .replay .actions button { flex: 1; }
-  .replay .plays { display: none; }
 }
 </style>

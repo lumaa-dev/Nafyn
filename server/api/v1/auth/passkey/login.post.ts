@@ -1,20 +1,18 @@
-import { randomUUID } from "node:crypto";
 import { verifyAuthenticationResponse, rpIdFromEvent, originFromEvent } from "~~/server/utils/webauthn";
 import { takeLoginChallenge } from "~~/server/utils/passkeyChallenges";
 import { getPasskeyByCredentialId, updatePasskeyCounter } from "~~/server/core/passkeys";
 import { getUserById } from "~~/server/core/users";
 import { consumeRateLimit, isWhitelisted } from "~~/server/utils/rateLimit";
 import { getClientIP } from "~~/server/utils/clientIp";
-import { signAuthToken } from "~~/server/utils/jwt";
-import { createSession } from "~~/server/core/sessions";
+import { openSession } from "~~/server/utils/loginSession";
+import { createLoginCode, isCodeChallenge } from "~~/server/utils/loginCodes";
 
-const SESSION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000; // mirrors signAuthToken's own "7d" expiresIn
 const MAX_ATTEMPTS_PER_IP = 20;
 const WINDOW_MS = 15 * 60 * 1000;
 
 defineRouteMeta({
     openAPI: {
-        description: "Finish a passkey login: verifies the browser's navigator.credentials.get() response against the challenge from /login-options and, if valid, logs the owning user in",
+        description: "Finish a passkey login: verifies the browser's navigator.credentials.get() response against the challenge from /login-options and, if valid, logs the owning user in. With `codeChallenge` (the page the apps open for a passkey login) nobody is logged in here: the answer is a one-time `code` for POST /api/v1/auth/exchange",
         tags: ["auth"],
         operationId: "passkeyLogin",
         requestBody: {
@@ -25,7 +23,8 @@ defineRouteMeta({
                         required: ["challengeId", "response"],
                         properties: {
                             challengeId: { type: "string" },
-                            response: { type: "object", description: "AuthenticationResponseJSON from @simplewebauthn/browser's startAuthentication()" }
+                            response: { type: "object", description: "AuthenticationResponseJSON from @simplewebauthn/browser's startAuthentication()" },
+                            codeChallenge: { type: "string", description: "PKCE S256 challenge of the app waiting for the login: base64url, unpadded" }
                         }
                     }
                 }
@@ -40,9 +39,9 @@ defineRouteMeta({
                             type: "object",
                             properties: {
                                 user: { $ref: "#/components/schemas/NafynUser" },
-                                token: { type: "string" }
-                            },
-                            required: ["user", "token"]
+                                token: { type: "string" },
+                                code: { type: "string", description: "Only with `codeChallenge`, and then alone" }
+                            }
                         }
                     }
                 }
@@ -64,6 +63,10 @@ export default defineEventHandler(async (event) => {
     const challengeId = typeof body?.challengeId === "string" ? body.challengeId : "";
     if (!challengeId || !body?.response) {
         throw createError({ statusCode: 400, statusMessage: "Missing challengeId or response" });
+    }
+    const codeChallenge = body.codeChallenge;
+    if (codeChallenge !== undefined && !isCodeChallenge(codeChallenge)) {
+        throw createError({ statusCode: 400, statusMessage: "Invalid codeChallenge" });
     }
 
     const ip = getClientIP(event);
@@ -124,9 +127,6 @@ export default defineEventHandler(async (event) => {
 
     await updatePasskeyCounter(passkey.id, newCounter);
 
-    const jti = randomUUID();
-    await createSession(user.id, jti, getHeader(event, "user-agent") ?? null, ip, Date.now() + SESSION_LIFETIME_MS);
-    const token = signAuthToken(user.id, jti);
-
-    return { user, token };
+    if (codeChallenge) return { code: createLoginCode(user.id, codeChallenge) };
+    return await openSession(event, user);
 });

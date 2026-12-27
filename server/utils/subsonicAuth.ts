@@ -5,6 +5,8 @@
 // deliberately never allows. So:
 //   - `p=` (plain, or hex-encoded as `enc:...`) works against either the real account password, or one of
 //     the user's own API tokens (server/core/apiTokens.ts) used directly as the password.
+//     The account password stops working here once the account has two-factor codes on (core/totp.ts): this
+//     protocol has no way to ask for one, and a second factor that can be skipped is none.
 //   - `t=`/`s=` only works against an API token, never the real account password. Users generate tokens
 //     themselves in Settings and use one as the client's "password" instead of their real one.
 import type { H3Event } from "h3";
@@ -12,6 +14,7 @@ import bcrypt from "bcrypt";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getUserByUsername, getPasswordHash } from "../core/users";
 import { listApiTokenSecretsForUser, touchApiToken } from "../core/apiTokens";
+import { totpEnabledAt } from "../core/totp";
 import type { NafynUser } from "../entity/NafynUser";
 import { consumeRateLimit, isWhitelisted, peekRateLimit, resetRateLimit } from "./rateLimit";
 import { getClientIP } from "./clientIp";
@@ -124,7 +127,7 @@ export async function authenticateSubsonic(event: H3Event, query: Record<string,
     if (cached && cached.expiresAtMs > Date.now()) {
         const currentHash = await getPasswordHash(username);
         const user = currentHash === cached.passwordHash ? await getUserByUsername(username) : null;
-        if (user) return user;
+        if (user && await totpEnabledAt(user.id) === null) return user;
         verified.delete(cacheKey);
     }
 
@@ -176,7 +179,7 @@ async function verifyCredentials(
     // always run bcrypt.compare, even for an unknown username, so early/late response timing can't leak account existence
     const passwordValid = await bcrypt.compare(password, passwordHash ?? DUMMY_HASH);
 
-    if (passwordValid && user && passwordHash) {
+    if (passwordValid && user && passwordHash && await totpEnabledAt(user.id) === null) {
         resetRateLimit(rateLimitKey);
         rememberVerified(cacheKey, passwordHash);
         return user;

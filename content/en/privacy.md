@@ -1,7 +1,7 @@
 ---
 title: Privacy notice
 description: What this Nafyn instance stores about you, why, and for how long.
-updated: 2026-10-31
+updated: 2026-12-27
 ---
 
 Nafyn is self-hosted software: this notice describes what the software stores and why. The person or
@@ -46,14 +46,18 @@ private playlists, your track list and your listening history are never part of 
 ### Your credentials
 
 Your password as a bcrypt hash (never the password itself), any passkeys you register, and any API tokens
-you generate for Subsonic apps.
+you generate for Subsonic apps. If you turn on two-factor codes, the secret your authenticator app shares with
+Nafyn, encrypted, and when you turned them on.
 
-*Kept until you remove them, or until you delete your account.*
+If you ask for a new password from the login page, that request and the kind of device it came from ("Safari on
+iPhone") are shown on the session you used last, so you can answer it there. It is only held in memory.
+
+*Kept until you remove them, or until you delete your account. A password request is gone after 10 minutes.*
 
 ### Logins
 
-One record per login, holding the IP address and browser user agent it came from, so you can see your
-active sessions and sign a lost device out.
+One record per login, holding the IP address and browser user agent it came from and when it was last used, so
+you can see your active sessions, sign a lost device out, and be asked for a new password on the right one.
 
 *Deleted when the session expires (7 days) or shortly after you revoke it.*
 
@@ -214,8 +218,9 @@ protection authority.
 
 ## Security
 
-Passwords are stored as bcrypt hashes. Sessions are signed tokens that can be revoked individually. Whether
-this instance is reachable over HTTPS, who can see its database, and how it is backed up are all down to
+Passwords are stored as bcrypt hashes, two-factor secrets are encrypted. Sessions are signed tokens that can be
+revoked individually; someone holding a device you are still signed in on can choose a new password from it, so sign
+lost devices out. Whether this instance is reachable over HTTPS, who can see its database, and how it is backed up are all down to
 its operator - ask them if you need to know.
 
 One exception worth knowing: API tokens for Subsonic apps are stored in readable form, because the Subsonic

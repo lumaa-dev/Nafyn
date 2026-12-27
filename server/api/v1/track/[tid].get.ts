@@ -5,7 +5,8 @@ import type { ArtistInfo } from "~~/server/entity/media/ArtistInfo";
 import type { IRecording, RecordingIncludes } from "musicbrainz-api";
 import { assertMbid } from "~~/server/utils/ids";
 import { pickCanonicalRelease } from "~~/server/utils/release";
-import { getImageColors } from "~~/server/utils/imageColors";
+import { getImageColorsWithin } from "~~/server/utils/imageColors";
+import { musicBrainzHttpError } from "~~/server/utils/musicbrainzHttp";
 import { enforceUpstreamLookupLimit } from "~~/server/utils/rateLimit";
 import { isReleased, normalizeReleaseDate } from "~~/server/utils/releaseDate";
 import { isSubscribed } from "~~/server/core/releaseSubscriptions";
@@ -69,6 +70,14 @@ defineRouteMeta({
                     }
                 }
             },
+            "503": {
+                description: "MusicBrainz is busy or unreachable: this says nothing about the ID, ask again after Retry-After seconds",
+                content: {
+                    "application/json": {
+                        schema: { $ref: "#/components/schemas/NuxtError" }
+                    }
+                }
+            },
             "404": {
                 description: "No track with that ID",
                 content: {
@@ -91,8 +100,8 @@ export default defineEventHandler(async (event) => {
 
     const client = getMusicBrainzRepository();
 
-    const recording: IRecording = await client.lookup("recording", tid, TRACK_LOOKUP_INC as RecordingIncludes[]).catch(() => {
-        throw createError({ statusCode: 404, statusMessage: "No track with ID " + tid });
+    const recording: IRecording = await client.lookup("recording", tid, TRACK_LOOKUP_INC as RecordingIncludes[]).catch((error) => {
+        throw musicBrainzHttpError(event, error, "No track with ID " + tid);
     });
 
     // same release selection as the album page and the download pipeline (see utils/release.ts), so a
@@ -106,7 +115,7 @@ export default defineEventHandler(async (event) => {
     const amId: string | undefined = getAppleMusicTrackID(recording, release);
 
     const coverArt = release?.id ? `https://coverartarchive.org/release/${release.id}/front-250` : null;
-    const { imageColors, textColor } = await getImageColors({ coverArtUrl: coverArt });
+    const { imageColors, textColor } = await getImageColorsWithin({ coverArtUrl: coverArt });
 
     // same identity match as POST /api/v1/request: this MBID, the one it redirected from, an ISRC, or the
     // same title + artist + duration - the page hides Request when it's found, and links the caller's own copy

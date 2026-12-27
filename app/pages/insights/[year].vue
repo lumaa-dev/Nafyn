@@ -60,7 +60,6 @@
           <InsightsTopEntityList
             v-if="fullLists[type].length"
             :entities="fullLists[type]"
-            :metric="type === 'track' ? 'plays' : 'minutes'"
             show-cover
           />
           <p v-else class="empty">{{ $t('insights.empty') }}</p>

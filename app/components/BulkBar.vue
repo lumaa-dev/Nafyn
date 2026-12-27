@@ -1,10 +1,10 @@
 <template>
-  <div class="bulkbar" :class="{ lifted: !!currentTrack }">
+  <div class="bulkbar" :class="{ lifted: !!currentTrack }" :aria-busy="busy">
     <div class="bulk-inner" role="toolbar" :aria-label="$t('bulk.select')">
       <template v-if="selecting">
         <span class="bulk-count over-chip" aria-live="polite">{{ $t('bulk.count', { count }) }}</span>
-        <button type="button" class="over" @click="emit('select-all')">{{ allSelected ? $t('bulk.none') : $t('bulk.all') }}</button>
-        <button type="button" class="over" :disabled="count === 0" @click="emit('actions', $event)">{{ $t('bulk.actions') }}</button>
+        <button type="button" class="over" :disabled="busy" @click="emit('select-all')">{{ allSelected ? $t('bulk.none') : $t('bulk.all') }}</button>
+        <button type="button" class="over" :disabled="count === 0 || busy" @click="emit('actions', $event)">{{ $t('bulk.actions') }}</button>
         <button type="button" class="over" aria-pressed="true" @click="emit('stop')">{{ $t('bulk.done') }}</button>
       </template>
       <button v-else type="button" class="over" aria-pressed="false" :disabled="total === 0" @click="emit('start')">{{ $t('bulk.select') }}</button>
@@ -17,7 +17,14 @@
 // is on. It floats at the bottom right corner of the view while the list scrolls (above the player bar when
 // one is showing); the page adds the `bulk-page` class to its root, which gives the scroll area extra bottom
 // padding so the last rows are never hidden behind it.
-const props = defineProps<{ selecting: boolean, count: number, total: number }>();
+const props = defineProps<{
+  selecting: boolean,
+  count: number,
+  /** how many elements the whole list has, loaded or not */
+  total: number,
+  /** "Select all" is still loading the rest of the list */
+  busy?: boolean
+}>();
 const emit = defineEmits<{
   start: [],
   stop: [],

@@ -231,6 +231,15 @@ export async function countEntries(playlistId: string): Promise<number> {
     return Number(row.count);
 }
 
+/** the length of the whole playlist, in seconds */
+export async function sumEntriesDuration(playlistId: string): Promise<number> {
+    const row = await getLibrariesDb().prepare(`
+        SELECT COALESCE(SUM(m.duration), 0) AS seconds FROM playlist_entries pe JOIN media m ON m.id = pe.mediaId WHERE pe.playlistId = ?
+    `).get<{ seconds: string | number }>(playlistId);
+    // mysql2 returns SUM() as a string
+    return Math.round(Number(row?.seconds ?? 0));
+}
+
 export async function getEntryById(entryId: string): Promise<PlaylistEntryRow | null> {
     const row = await getLibrariesDb().prepare(`SELECT * FROM playlist_entries WHERE id = ?`).get(entryId) as PlaylistEntryRow | undefined;
     return row ?? null;

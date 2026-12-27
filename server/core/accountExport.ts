@@ -15,6 +15,7 @@ import { getUserById } from "./users";
 import { listAllSessionsForUser } from "./sessions";
 import { listApiTokensForUser } from "./apiTokens";
 import { listPasskeysForUser } from "./passkeys";
+import { totpEnabledAt } from "./totp";
 import { getAppearanceSettings } from "./appearanceSettings";
 import { getNotificationSettings, listFeaturedBy } from "./featured";
 import { getPlaybackSettings } from "./playbackSettings";
@@ -52,10 +53,11 @@ export async function buildAccountExport(userId: string): Promise<Record<string,
     const user = await getUserById(userId);
     if (!user) throw createError({ statusCode: 404, statusMessage: "User not found" });
 
-    const [sessions, apiTokens, passkeys] = await Promise.all([
+    const [sessions, apiTokens, passkeys, twoFactorEnabledAt] = await Promise.all([
         listAllSessionsForUser(userId),
         listApiTokensForUser(userId),
-        listPasskeysForUser(userId)
+        listPasskeysForUser(userId),
+        totpEnabledAt(userId)
     ]);
 
     const [appearance, playback, unity, insightSettings, notificationSettings, featured] = await Promise.all([
@@ -155,7 +157,7 @@ export async function buildAccountExport(userId: string): Promise<Record<string,
         // plain-language account of what each section is and why it is held, so the export doubles as the
         // art. 15 disclosure rather than being a bare dump the reader has to interpret
         about: {
-            notice: "Everything this Nafyn instance holds about your account. Secrets (your password hash, your app-password values, your passkey public keys, your webhook URLs, Apple push tokens and your ListenBrainz token) are deliberately excluded - their existence and metadata are listed instead.",
+            notice: "Everything this Nafyn instance holds about your account. Secrets (your password hash, your app-password values, your passkey public keys, your two-factor secret, your webhook URLs, Apple push tokens and your ListenBrainz token) are deliberately excluded - their existence and metadata are listed instead.",
             privacyPolicy: "/privacy"
         },
         account: {
@@ -181,7 +183,8 @@ export async function buildAccountExport(userId: string): Promise<Record<string,
         sessions,
         credentials: {
             apiTokens,
-            passkeys
+            passkeys,
+            twoFactorCodes: { enabledAt: twoFactorEnabledAt }
         },
         library,
         playlists: {

@@ -29,9 +29,10 @@ defineRouteMeta({
                     "application/json": {
                         schema: {
                             type: "object",
-                            required: ["id", "items", "page", "limit", "total", "hasMore"],
+                            required: ["id", "duration", "items", "page", "limit", "total", "hasMore"],
                             properties: {
                                 id: { type: "string", example: "featured", description: "Virtual identifier" },
+                                duration: { type: "integer", description: "Length of the whole playlist, in seconds" },
                                 items: { type: "array", items: { $ref: "#/components/schemas/FeaturedEntry" } },
                                 page: { type: "integer" },
                                 limit: { type: "integer" },
@@ -69,6 +70,6 @@ defineRouteMeta({
 export default defineEventHandler(async (event) => {
     const { sub: userId } = await requireAuthToken(event);
     const pagination = parsePagination(event, 100);
-    const { entries, total } = await getFeaturedPlaylist(userId, pagination.limit, pagination.offset);
-    return { id: FEATURED_PLAYLIST_ID, ...paginated(entries, total, pagination) };
+    const { entries, total, duration } = await getFeaturedPlaylist(userId, pagination.limit, pagination.offset);
+    return { id: FEATURED_PLAYLIST_ID, duration, ...paginated(entries, total, pagination) };
 });

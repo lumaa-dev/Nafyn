@@ -1,7 +1,4 @@
-import { revokeSession } from "~~/server/core/sessions";
-import { markSessionRevoked } from "~~/server/utils/sessionCache";
-import { closeUnityConnectionsForSession } from "~~/server/utils/unityRegistry";
-import { deleteApnDataForSession } from "~~/server/utils/apn";
+import { endSession } from "~~/server/utils/loginSession";
 
 defineRouteMeta({
     openAPI: {
@@ -57,15 +54,9 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 400, statusMessage: "Missing session ID" });
     }
 
-    const removed = await revokeSession(userId, id);
-    if (!removed) {
+    if (!await endSession(userId, id)) {
         throw createError({ statusCode: 404, statusMessage: "No session with that ID" });
     }
-
-    markSessionRevoked(id);
-    closeUnityConnectionsForSession(userId, id);
-    // the Apple device behind this login stops receiving pushes with it
-    await deleteApnDataForSession(id);
 
     return { removed: true };
 });

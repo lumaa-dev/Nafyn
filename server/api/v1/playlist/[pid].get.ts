@@ -1,5 +1,5 @@
 // playlist detail; public playlists are readable by anonymous visitors, private ones require owner/member access
-import { getPlaylistById, getMembers, getEntries, countEntries, hasAccess } from "~~/server/core/playlists";
+import { getPlaylistById, getMembers, getEntries, countEntries, sumEntriesDuration, hasAccess } from "~~/server/core/playlists";
 import { getUserById } from "~~/server/core/users";
 import { verifyAuthToken } from "~~/server/utils/jwt";
 import { parsePagination } from "~~/server/utils/pagination";
@@ -38,7 +38,7 @@ defineRouteMeta({
                     "application/json": {
                         schema: {
                             type: "object",
-                            required: ["playlist", "owner", "members", "entries", "entriesTotal", "entriesHasMore", "viewer"],
+                            required: ["playlist", "owner", "members", "entries", "entriesTotal", "entriesDuration", "entriesHasMore", "viewer"],
                             properties: {
                                 playlist: { $ref: "#/components/schemas/PlaylistRow" },
                                 owner: { $ref: "#/components/schemas/NafynUser" },
@@ -62,6 +62,7 @@ defineRouteMeta({
                                     }
                                 },
                                 entriesTotal: { type: "integer" },
+                                entriesDuration: { type: "integer", description: "Length of the whole playlist, in seconds" },
                                 entriesHasMore: { type: "boolean" },
                                 viewer: {
                                     type: "object",
@@ -138,9 +139,10 @@ export default defineEventHandler(async (event) => {
         : [];
 
     const pagination = parsePagination(event);
-    const [rows, entriesTotal] = await Promise.all([
+    const [rows, entriesTotal, entriesDuration] = await Promise.all([
         getEntries(playlist.id, pagination.limit, pagination.offset, userId ?? undefined),
-        countEntries(playlist.id)
+        countEntries(playlist.id),
+        sumEntriesDuration(playlist.id)
     ]);
 
     // same reasoning as `members` above: who added which track identifies collaborators to outsiders
@@ -159,6 +161,7 @@ export default defineEventHandler(async (event) => {
         members,
         entries,
         entriesTotal,
+        entriesDuration,
         entriesHasMore: pagination.page * pagination.limit < entriesTotal,
         viewer: { userId, isOwner, isMember }
     };

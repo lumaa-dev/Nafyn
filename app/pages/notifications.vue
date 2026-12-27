@@ -3,7 +3,7 @@
     <div class="notif-head">
       <h1>{{ $t('notifications.title') }}</h1>
       <button type="button" class="filter-btn" :class="{ active: unreadOnly }" aria-haspopup="menu" :title="$t('notifications.filter.title')" :aria-label="filterLabel" @click="openFilter">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z" /></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z" /></svg>
       </button>
       <!-- CREATE_NOTIFICATIONS: write one to other accounts (a compact sheet) -->
       <IconButton v-if="canCreate" symbol="plus" :label="$t('notifications.compose.open')" @click="openCompose" />
@@ -44,12 +44,10 @@
         </component>
       </li>
     </TransitionGroup>
-    <p v-else-if="!initialLoading && !listError" class="notif-empty">{{ unreadOnly ? $t('notifications.emptyUnread') : $t('notifications.empty') }}</p>
-    <LoadError :error="listError" />
-    <div ref="sentinel" class="scroll-sentinel" />
-    <p v-if="loadingMore" class="loading-more">{{ $t('common.loadingMore') }}</p>
+    <p v-else-if="!initialLoading && !list.error.value" class="notif-empty">{{ unreadOnly ? $t('notifications.emptyUnread') : $t('notifications.empty') }}</p>
+    <ListTail :list="list" :row-height="88" :cover="false" />
 
-    <BulkBar :selecting="selecting" :count="count" :total="items.length" @start="start" @stop="stop" @select-all="toggleAll" @actions="openBulkActions" />
+    <BulkBar :selecting="selecting" :count="count" :total="list.total.value" :busy="selectingAll" @start="start" @stop="stop" @select-all="onSelectAll" @actions="openBulkActions" />
     <ContextMenu ref="bulkMenu" :items="bulkMenuItems" />
 
     <Modal v-model="composing" :title="$t('notifications.compose.title')">
@@ -98,6 +96,8 @@ const NuxtLink = resolveComponent('NuxtLink');
 
 const TITLE_MAX = 80;
 const BODY_MAX = 500;
+// MAX_IDS of POST /api/v1/notifications/read
+const MARK_AT_ONCE = 500;
 
 interface Recipient { id: string, username: string, displayName: string | null, avatar: string | null }
 
@@ -115,11 +115,12 @@ const unreadOnly = ref(false);
 // when the page was opened: "mark as read when opened" stops there, so one arriving meanwhile stays unread
 const openedAt = Date.now();
 
-const { items, error: listError, initialLoading, loadingMore, sentinel, loadMore, reset } = useInfiniteList<InboxNotification>((page, limit) => {
+const list = useInfiniteList<InboxNotification>((page, limit) => {
   return token.value
     ? $fetch("/api/v1/notifications", { headers: { Authorization: token.value }, query: { page, limit, filter: unreadOnly.value ? "unread" : "all" } })
     : Promise.resolve({ items: [], page, limit, total: 0, hasMore: false });
 });
+const { items, initialLoading, loadMore, reset } = list;
 await loadMore();
 
 // Opening the page reads what it shows (unless turned off in Settings -> Notifications). The rows keep their
@@ -181,7 +182,7 @@ async function markLocal(ids: string[], read: boolean) {
   const previous = new Map(items.value.filter((n) => ids.includes(n.id)).map((n) => [n.id, n.read]));
   for (const n of items.value) if (previous.has(n.id)) n.read = read;
   try {
-    await notifications.mark({ ids }, read);
+    for (let at = 0; at < ids.length; at += MARK_AT_ONCE) await notifications.mark({ ids: ids.slice(at, at + MARK_AT_ONCE) }, read);
   } catch (e) {
     for (const n of items.value) if (previous.has(n.id)) n.read = previous.get(n.id)!;
     toast.sendError(read ? t('notifications.markReadFailed') : t('notifications.markUnreadFailed'), e);
@@ -221,11 +222,10 @@ function openRowMenu(e: MouseEvent, n: InboxNotification) {
 
 // ---------------------------------------------------------------------------------------------- select
 
-const { selecting, selectedIds, count, isSelected, toggle, selectAll, clear, start, stop } = useBulkSelect();
+const { selecting, selectedIds, count, selectingAll, toggleAll, isSelected, toggle, start, stop } = useBulkSelect();
 
-function toggleAll() {
-  if (count.value >= items.value.length) clear();
-  else selectAll(items.value.map((n) => n.id));
+function onSelectAll() {
+  void toggleAll(list, () => items.value.map((n) => n.id));
 }
 
 const bulkMenu = ref<InstanceType<typeof ContextMenu> | null>(null);
@@ -326,12 +326,18 @@ async function send() {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  /* the size of the "+" button next to it: buttons side by side are the same height (DESIGN.md "Buttons") */
+  width: 44px;
+  height: 44px;
   border: 1px solid #ffffffae;
   border-radius: 50%;
   color: #ffffffae;
   transition: background 0.2s ease-out, color 0.2s ease-out;
+}
+
+.notif-head .filter-btn svg {
+  width: 70%;
+  height: 70%;
 }
 
 .notif-head .filter-btn:hover,

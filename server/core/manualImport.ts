@@ -115,7 +115,7 @@ export async function importManualTrack(
     try {
         // reserves the file name (see libraryFilePath), so it's inside the try: the media row above must be
         // rolled back if even that fails
-        destPath = libraryFilePath(album, artistName, title, extension);
+        destPath = libraryFilePath(album, artistName, title, probed.storedExtension);
         await ensureDir(TMP_DIR);
         await ensureDir(dirname(destPath));
         await writeFile(tempPath, file.data);

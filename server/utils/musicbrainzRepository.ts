@@ -8,6 +8,11 @@
 //  - "busy" (429/503) is waited out, not reported: a caller keeps retrying, spaced by a growing pause, for as
 //    long as its lane's budget allows (`maxBusyWaitMs` - someone is waiting - or `maxBulkBusyWaitMs` -
 //    pipeline, imports). Only a MusicBrainz still busy at the end of that budget is an error.
+//  - most 503s are not about us: MusicBrainz shares one allowance between everybody and answers 503 whenever it is
+//    spent (`X-RateLimit-Zone: global`, `Retry-After: 1`), about every other request on a busy day. The next try a
+//    second later usually goes through, so those are retried at a steady pace, without the growing pause and
+//    without holding the queue back - a growing one turned a one-second hiccup into a 50 s wait
+//  - an expired lookup is still answered from the cache for `lookupStaleMs`, and refreshed behind the caller's back
 //  - a circuit breaker, so an outage doesn't send every caller into the same timeouts: while it is open,
 //    callers wait for its cooldown (and the probe after it) inside the same budget instead of failing at once
 //  - request de-duplication (identical in-flight requests share one HTTP call) and a TTL cache
@@ -29,6 +34,8 @@ export interface TransportResponse {
     status: number,
     /** Seconds from a `Retry-After` header, when present. */
     retryAfter?: number,
+    /** A 503 from the allowance MusicBrainz shares between all its users, not from ours. */
+    sharedLimit?: boolean,
     body: unknown
 }
 
@@ -71,6 +78,8 @@ export interface RepositoryOptions {
     breakerCooldownMs: number,
     searchTtlMs: number,
     lookupTtlMs: number,
+    /** How old a lookup may get and still be answered while a fresh one is fetched in the background. */
+    lookupStaleMs: number,
     notFoundTtlMs: number,
     maxCacheEntries: number,
     /** What the cached answers may add up to, in characters of JSON. A release browse alone can be several MB. */
@@ -86,7 +95,12 @@ export const defaultTransport: Transport = async (url, { userAgent, timeoutMs })
     });
     const retryAfter = Number(response.headers.get("retry-after"));
     const body: unknown = await response.json().catch(() => null);
-    return { status: response.status, retryAfter: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined, body };
+    return {
+        status: response.status,
+        retryAfter: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
+        sharedLimit: response.status === 503 && response.headers.get("x-ratelimit-zone")?.toLowerCase() === "global",
+        body
+    };
 };
 
 export const DEFAULT_REPOSITORY_OPTIONS: Omit<RepositoryOptions, "userAgent"> = {
@@ -106,6 +120,7 @@ export const DEFAULT_REPOSITORY_OPTIONS: Omit<RepositoryOptions, "userAgent"> = 
     breakerCooldownMs: 30_000,
     searchTtlMs: 10 * 60_000,
     lookupTtlMs: 15 * 60_000,
+    lookupStaleMs: 12 * 60 * 60_000,
     notFoundTtlMs: 5 * 60_000,
     maxCacheEntries: 800,
     maxCacheChars: 64 * 1024 * 1024,
@@ -115,6 +130,8 @@ export const DEFAULT_REPOSITORY_OPTIONS: Omit<RepositoryOptions, "userAgent"> = 
 
 interface CacheEntry {
     expires: number,
+    /** Past `expires` and before this, the answer is served once more while it is being refreshed. */
+    staleUntil: number,
     /** The answer as JSON text: several times smaller in memory than the objects, and every caller gets its own copy. */
     json?: string,
     notFound?: boolean
@@ -211,7 +228,7 @@ export class MusicBrainzRepository {
     // ------------------------------------------------------------ public API (musicbrainz-api compatible)
 
     lookup: MusicBrainzApi["lookup"] = ((entity: string, mbid: string, inc: string[] = []) =>
-        this.get(`/${entity}/${encodeURIComponent(mbid)}`, { inc: inc.join(" ") || undefined }, this.options.lookupTtlMs)) as MusicBrainzApi["lookup"];
+        this.get(`/${entity}/${encodeURIComponent(mbid)}`, { inc: inc.join(" ") || undefined }, this.options.lookupTtlMs, this.options.lookupStaleMs)) as MusicBrainzApi["lookup"];
 
     browse: MusicBrainzApi["browse"] = ((entity: string, query: Record<string, unknown> = {}, inc?: string[]) => {
         const params: QueryParams = {};
@@ -220,7 +237,7 @@ export class MusicBrainzRepository {
             params[key] = Array.isArray(value) ? value.join("|") : (value as string | number);
         }
         if (inc?.length) params.inc = inc.join(" ");
-        return this.get(`/${entity}`, params, this.options.lookupTtlMs);
+        return this.get(`/${entity}`, params, this.options.lookupTtlMs, this.options.lookupStaleMs);
     }) as MusicBrainzApi["browse"];
 
     search: MusicBrainzApi["search"] = ((entity: string, query: { query?: string, limit?: number, offset?: number, inc?: string[] }) =>
@@ -248,16 +265,20 @@ export class MusicBrainzRepository {
         return `${this.options.baseUrl}${path}${query ? `?${query}` : ""}`;
     }
 
-    private async get(path: string, params: QueryParams, ttlMs: number): Promise<unknown> {
+    private async get(path: string, params: QueryParams, ttlMs: number, staleMs = ttlMs): Promise<unknown> {
         const url = this.buildUrl(path, params);
         const now = this.options.now();
 
         const cached = this.cache.get(url);
-        if (cached && cached.expires > now) {
+        if (cached && cached.staleUntil > now) {
             // refresh recency
             this.cache.delete(url);
             this.cache.set(url, cached);
             if (cached.notFound) throw new MusicBrainzError("MusicBrainz: not found", 404);
+            if (cached.expires <= now && !this.inFlight.has(url)) {
+                // nobody waits for this one; if it fails, the old answer simply stays until `staleUntil`
+                this.start(url, { lane: "bulk", key: "refresh" }, ttlMs, staleMs).promise.catch(() => undefined);
+            }
             return JSON.parse(cached.json!);
         }
 
@@ -266,25 +287,31 @@ export class MusicBrainzRepository {
         if (entry) {
             if (context.lane === "interactive" && entry.ticket.lane === "bulk") this.queue.promote(entry.ticket);
         } else {
-            const ticket: QueueTicket = { lane: context.lane, key: context.key };
-            const promise = this.fetchWithRetry(url, ticket)
-                .then((value) => {
-                    const json = JSON.stringify(value) ?? "null";
-                    this.remember(url, { expires: this.options.now() + ttlMs, json });
-                    return json;
-                })
-                .catch((error) => {
-                    if (error instanceof MusicBrainzError && error.status === 404) {
-                        this.remember(url, { expires: this.options.now() + this.options.notFoundTtlMs, notFound: true });
-                    }
-                    throw error;
-                })
-                .finally(() => this.inFlight.delete(url));
-            entry = { promise, ticket };
-            this.inFlight.set(url, entry);
+            entry = this.start(url, { lane: context.lane, key: context.key }, ttlMs, staleMs);
         }
         // every caller gets its own copy: the callers edit what they receive
         return JSON.parse(await entry.promise);
+    }
+
+    private start(url: string, ticket: QueueTicket, ttlMs: number, staleMs: number): { promise: Promise<string>, ticket: QueueTicket } {
+        const promise = this.fetchWithRetry(url, ticket)
+            .then((value) => {
+                const json = JSON.stringify(value) ?? "null";
+                const now = this.options.now();
+                this.remember(url, { expires: now + ttlMs, staleUntil: now + Math.max(ttlMs, staleMs), json });
+                return json;
+            })
+            .catch((error) => {
+                if (error instanceof MusicBrainzError && error.status === 404) {
+                    const expires = this.options.now() + this.options.notFoundTtlMs;
+                    this.remember(url, { expires, staleUntil: expires, notFound: true });
+                }
+                throw error;
+            })
+            .finally(() => this.inFlight.delete(url));
+        const entry = { promise, ticket };
+        this.inFlight.set(url, entry);
+        return entry;
     }
 
     private remember(url: string, entry: CacheEntry): void {
@@ -298,7 +325,7 @@ export class MusicBrainzRepository {
         // whatever has expired goes first, then the least recently used
         const now = this.options.now();
         for (const [key, cached] of this.cache) {
-            if (cached.expires <= now) this.forget(key);
+            if (cached.staleUntil <= now) this.forget(key);
         }
         while (this.cache.size > this.options.maxCacheEntries || this.cachedChars > this.options.maxCacheChars) {
             const oldest = this.cache.keys().next().value;
@@ -363,9 +390,14 @@ export class MusicBrainzRepository {
         let lastError: MusicBrainzError | null = null;
         let lastRetryAfter: number | undefined;
         let failures = 0;
+        // tries that make the next pause longer: all of them but the ones refused by the shared allowance
+        let slowdowns = 0;
+        let sharedLimit = false;
         for (let attempt = 0; ; attempt++) {
             if (attempt > 0) {
-                const backoff = Math.min(this.options.retryBaseMs * 2 ** (attempt - 1), this.options.maxRetryDelayMs);
+                const backoff = sharedLimit
+                    ? this.options.retryBaseMs
+                    : Math.min(this.options.retryBaseMs * 2 ** (slowdowns - 1), this.options.maxRetryDelayMs);
                 const wait = Math.max(backoff, (lastRetryAfter ?? 0) * 1000);
                 // a MusicBrainz still busy past the budget is reported; until then, the caller waits
                 if (this.options.now() + wait > deadline()) break;
@@ -381,6 +413,7 @@ export class MusicBrainzRepository {
             }
 
             lastRetryAfter = undefined;
+            sharedLimit = false;
             let busy = false;
             try {
                 const response = await this.options.transport(url, { userAgent: this.options.userAgent, timeoutMs: this.options.timeoutMs });
@@ -398,7 +431,8 @@ export class MusicBrainzRepository {
                     throw new MusicBrainzError(`MusicBrainz: ${message}`, response.status);
                 }
                 if (response.status === 429 || response.status === 503) {
-                    this.queue.backOff(response.retryAfter);
+                    sharedLimit = response.sharedLimit === true;
+                    if (!sharedLimit) this.queue.backOff(response.retryAfter);
                     busy = true;
                 }
                 lastError = new MusicBrainzError(`MusicBrainz: ${message}`, response.status === 429 ? 429 : 503, true);
@@ -409,6 +443,7 @@ export class MusicBrainzRepository {
                     : new MusicBrainzError(`MusicBrainz request failed: ${(error as Error).message}`, 503, true);
             }
 
+            if (!sharedLimit) slowdowns++;
             // "busy" is MusicBrainz answering and asking for patience: it is waited out for the whole budget.
             // A request that failed outright (network, timeout, another 5xx) is only tried `maxRetries` times more.
             if (!busy && ++failures > this.options.maxRetries) break;

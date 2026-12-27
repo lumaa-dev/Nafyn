@@ -6,7 +6,7 @@
     <form @submit.prevent="submit">
       <label class="file-field">
         <span>{{ audioFile ? audioFile.name : $t('import.pickFile') }}</span>
-        <input type="file" accept=".mp3,.flac,.ogg,.wav,audio/*" required @change="onAudioPick" />
+        <input type="file" accept=".mp3,.flac,.ogg,.wav,.m4a,audio/*" required @change="onAudioPick" />
       </label>
 
       <label class="cover-field">

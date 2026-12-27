@@ -17,7 +17,11 @@
         <span class="privacy">{{ $t(`playlist.privacy.${detail.playlist.privacy}`) }}</span>
         <h1>{{ detail.playlist.title }}</h1>
         <p v-if="detail.playlist.description" class="description">{{ detail.playlist.description }}</p>
-        <p class="owner" v-if="detail.members.length > 0">{{ $t('playlist.ownedBy', { name: detail.owner?.displayName ?? detail.owner?.username }) }}</p>
+        <p class="owner" v-if="detail.members.length > 0 && detail.owner"><UserAvatar :user="detail.owner" />{{ $t('playlist.ownedBy', { name: detail.owner.displayName ?? detail.owner.username }) }}</p>
+        <p class="owner members" v-if="detail.members.length > 0">
+          <span v-for="member in detail.members" :key="member.id" class="person"><UserAvatar :user="member" />{{ member.displayName ?? member.username }}</span>
+        </p>
+        <p class="stats">{{ $t('playlist.embed.trackCount', { count: detail.entriesTotal }, detail.entriesTotal) }}<template v-if="detail.entriesDuration > 0"> &middot; {{ totalDuration(detail.entriesDuration) }}</template></p>
 
         <div class="actions">
           <button type="button" filled :disabled="!viewer.userId || tracks.length === 0" @click="playAll">{{ $t('playlist.play') }}</button>
@@ -82,7 +86,7 @@
           <span class="title">{{ entry.media.title }}</span>
           <span class="artist">{{ entry.media.artistName }}</span>
         </span>
-        <span class="addedBy" v-if="detail.members.length > 0">{{ entry.addedBy?.displayName ?? entry.addedBy?.username }}</span>
+        <span class="addedBy" v-if="detail.members.length > 0"><template v-if="entry.addedBy"><UserAvatar :user="entry.addedBy" /><span class="name">{{ entry.addedBy.displayName ?? entry.addedBy.username }}</span></template></span>
         <span class="filesize" v-if="appearance.showFileSize">{{ entry.media.fileSize != null ? formatBytes(entry.media.fileSize) : '—' }}</span>
         <span class="duration" v-if="appearance.showDuration">{{ formatDuration(entry.media.duration) }}</span>
 
@@ -92,11 +96,9 @@
       </li>
     </ol>
     <p class="empty" v-else>{{ $t('playlist.tracksEmpty') }}</p>
-    <LoadError :error="listError" />
-    <div v-if="sortMode === 'manual'" ref="sentinel" class="scroll-sentinel" />
-    <p class="loading-more" v-if="loadingMoreEntries">{{ $t('common.loadingMore') }}</p>
+    <ListTail :list="list" />
 
-    <AddTracksModal v-model="showAddTracks" :playlist-id="pid" :existing-media-ids="tracks.map((t) => t.id)" @added="refresh" />
+    <AddTracksModal v-model="showAddTracks" :playlist-id="pid" @added="refresh" />
 
     <Modal v-model="showEdit" size="large" :title="$t('playlist.edit.open')">
       <template #toolbar>
@@ -122,7 +124,7 @@
       <div class="modalform">
         <ul class="memberlist">
           <li v-for="member in detail.members" :key="member.id">
-            <span>{{ member.displayName ?? member.username }}</span>
+            <span class="person"><UserAvatar :user="member" />{{ member.displayName ?? member.username }}</span>
             <button type="button" filled="hollow" class="danger" @click="removeMember(member.id)">{{ $t('playlist.members.remove') }}</button>
           </li>
         </ul>
@@ -142,7 +144,7 @@
       </div>
     </Modal>
 
-    <BulkBar v-if="viewer.userId" :selecting="selecting" :count="count" :total="displayEntries.length" @start="start" @stop="stop" @select-all="toggleAll" @actions="onBulkActions" />
+    <BulkBar v-if="viewer.userId" :selecting="selecting" :count="count" :total="list.total.value" :busy="selectingAll" @start="start" @stop="stop" @select-all="onSelectAll" @actions="onBulkActions" />
   </div>
   <LoadError v-else :error="error" />
 </template>
@@ -160,6 +162,7 @@ interface CompactUser {
   id: string;
   username: string;
   displayName: string | null;
+  avatar: string | null;
 }
 
 interface PlaylistDetail {
@@ -189,6 +192,7 @@ const pid = route.params.pid as string;
 const { token: tokenRef } = useAuthToken();
 const token = tokenRef.value ?? "";
 const appearance = useAppearanceSettings();
+const totalDuration = useTotalDuration();
 
 interface PlaylistEntry {
   entryId: string;
@@ -202,7 +206,7 @@ interface PlaylistEntry {
 
 // a playlist that can't be loaded (gone, or private and not yours) leaves `detail` null and the page empty;
 // the error is what tells the person why
-const { data: detail, refresh, error } = await useAsyncData<(PlaylistDetail & { entriesTotal: number; entriesHasMore: boolean }) | null>(`playlist-${pid}`, () => {
+const { data: detail, refresh, error } = await useAsyncData<(PlaylistDetail & { entriesTotal: number; entriesDuration: number; entriesHasMore: boolean }) | null>(`playlist-${pid}`, () => {
   return $fetch(`/api/v1/playlist/${pid}`, { headers: token ? { Authorization: token } : {} });
 });
 
@@ -254,25 +258,29 @@ useHead(() => ({
     : []
 }));
 
-// entries page further beyond what's embedded in the playlist detail response (server/api/v1/playlist/[pid]/tracks)
-const { items: entries, error: listError, page: entriesPage, hasMore: entriesHasMore, loadingMore: loadingMoreEntries, sentinel, loadMore: loadMoreEntries } = useInfiniteList<PlaylistEntry>((page, limit) => {
-  return $fetch(`/api/v1/playlist/${pid}/tracks`, { headers: token ? { Authorization: token } : {}, query: { page, limit } });
-});
-
-watch(detail, (d) => {
-  if (!d) return;
-  entries.value = [...d.entries];
-  entriesPage.value = 1;
-  entriesHasMore.value = d.entriesHasMore;
-}, { immediate: true });
-
-const tracks = computed<MediaRow[]>(() => entries.value.map((e) => e.media));
-
 type SortMode = "manual" | "title" | "artist" | "addedBy" | "duration";
 
 // sortMode is a shared playlist setting persisted server-side (server/core/playlists.ts),
 // so it stays consistent across devices and for every member, not just the local browser
 const sortMode = ref<SortMode>("manual");
+
+// entries page further beyond what's embedded in the playlist detail response (server/api/v1/playlist/[pid]/tracks)
+const list = useInfiniteList<PlaylistEntry>((page, limit) => {
+  return $fetch(`/api/v1/playlist/${pid}/tracks`, { headers: token ? { Authorization: token } : {}, query: { page, limit } });
+});
+const { items: entries, loadAll } = list;
+
+watch(detail, (d) => {
+  if (!d) return;
+  // what was loaded (scrolled to, or whole for a sort) before a refresh is loaded again: the list does not shrink
+  // under the reader
+  const before = entries.value.length;
+  list.seed(d.entries, d.entriesTotal);
+  if (import.meta.client && before > d.entries.length) void loadAll();
+}, { immediate: true });
+
+const tracks = computed<MediaRow[]>(() => entries.value.map((e) => e.media));
+
 let suppressSortPatch = false;
 
 watch(() => detail.value?.playlist.sortMode, (mode) => {
@@ -297,10 +305,12 @@ watch(sortMode, async (mode) => {
 
 // sorting requires the complete entry set to be meaningful (sorting only what's scrolled into view
 // so far would silently miss tracks), so switching off "manual" eagerly pages in the rest once
-watch(sortMode, async (mode) => {
-  if (mode === "manual") return;
-  while (entriesHasMore.value) await loadMoreEntries();
-}, { immediate: true });
+watch(sortMode, (mode) => {
+  if (mode !== "manual") void loadAll();
+});
+onMounted(() => {
+  if (sortMode.value !== "manual") void loadAll();
+});
 
 const sortedEntries = computed(() => {
   if (sortMode.value === "manual") return entries.value;
@@ -318,8 +328,8 @@ const sortedEntries = computed(() => {
 // manual order is mirrored into a local, mutable array so drag-and-drop can
 // reorder it live before the server confirms the persisted order
 const dragEntries = ref<PlaylistEntry[]>([]);
-watch(entries, (list) => {
-  dragEntries.value = [...list];
+watch(() => [...entries.value], (loaded) => {
+  dragEntries.value = loaded;
 }, { immediate: true });
 
 const displayEntries = computed(() => sortMode.value === "manual" ? dragEntries.value : sortedEntries.value);
@@ -331,7 +341,9 @@ const coverUrl = computed(() => {
 
 const { currentTrack, play } = useUnity();
 
-function playAll() {
+// the whole playlist, not only what has been scrolled to
+async function playAll() {
+  await loadAll();
   const ordered = displayEntries.value.map((e) => e.media);
   if (ordered.length === 0) return;
   play(ordered[0]!, ordered, { type: "playlist", refId: pid });
@@ -343,7 +355,8 @@ function playFrom(index: number) {
   if (track) play(track, displayEntries.value.map((e) => e.media), { type: "playlist", refId: pid });
 }
 
-function shuffleAll() {
+async function shuffleAll() {
+  await loadAll();
   const ordered = displayEntries.value.map((e) => e.media);
   if (ordered.length === 0) return;
   const shuffled = [...ordered].sort(() => Math.random() - 0.5);
@@ -356,7 +369,7 @@ const showAddTracks = ref(false);
 // context menu / row actions: the same menu as every other page (useMediaMenu), plus what is special here -
 // a track can be taken out of this playlist, and only the tracks the viewer owns offer edit / delete / pin
 const { openMenu, openBulkMenu } = useMediaMenu();
-const { selecting, selectedIds, count, isSelected, toggle, selectAll, clear, start, stop, retain } = useBulkSelect();
+const { selecting, selectedIds, count, selectingAll, toggleAll, isSelected, toggle, start, stop, retain } = useBulkSelect();
 
 function canRemove(entry: PlaylistEntry): boolean {
   return viewer.value.isOwner || entry.addedBy?.id === viewer.value.userId;
@@ -386,9 +399,8 @@ function onPlaylistMenu(e: MouseEvent) {
   }, { hideDetails: true, onChanged: (change) => { if (change.type === "deleted" || change.type === "left") void navigateTo("/l/playlists"); } });
 }
 
-function toggleAll() {
-  if (count.value >= displayEntries.value.length) clear();
-  else selectAll(displayEntries.value.map((entry) => entry.entryId));
+function onSelectAll() {
+  void toggleAll(list, () => displayEntries.value.map((entry) => entry.entryId));
 }
 
 function onBulkActions(e: MouseEvent) {
@@ -402,6 +414,18 @@ function onBulkActions(e: MouseEvent) {
 }
 
 async function persistOrder(ordered: PlaylistEntry[]) {
+  // the server takes the order of every entry: the ones not loaded yet follow, in the order they have
+  if (list.hasMore.value) {
+    const moved = [...ordered];
+    if (!await loadAll()) {
+      dragEntries.value = [...entries.value];
+      return;
+    }
+    await nextTick();
+    const known = new Set(moved.map((entry) => entry.entryId));
+    ordered = [...moved, ...entries.value.filter((entry) => !known.has(entry.entryId))];
+    dragEntries.value = ordered;
+  }
   try {
     await $fetch(`/api/v1/playlist/${pid}/order`, {
       method: "POST",
@@ -561,214 +585,6 @@ function sendError(e: unknown) {
 </script>
 
 <style>
-.playlistpage {
-  max-width: 1200px;
-}
-
-.playlistpage .header {
-  display: flex;
-  gap: 30px;
-  margin-bottom: 30px;
-}
-
-.playlistpage .cover {
-  width: 220px;
-  height: 220px;
-  border-radius: 10px;
-  object-fit: cover;
-  background: #00000040;
-  flex-shrink: 0;
-}
-
-.playlistpage .cover.editable {
-  cursor: pointer;
-}
-
-.playlistpage .hidden-input {
-  display: none;
-}
-
-.playlistpage .meta {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  justify-content: flex-end;
-}
-
-.playlistpage .privacy {
-  font-size: 0.75em;
-  text-transform: uppercase;
-  color: var(--tint-fg, #ffffffae);
-}
-
-.playlistpage .description {
-  color: var(--tint-fg, #ffffffae);
-}
-
-.playlistpage .owner {
-  font-size: 0.85em;
-  color: var(--tint-fg, #ffffffae);
-}
-
-.playlistpage .actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 12px;
-  flex-wrap: wrap;
-}
-
-.playlistpage .actions .iconbtn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* buttons side by side are the same height: this takes its siblings' (stretch) and stays a circle */
-  width: auto;
-  height: auto;
-  min-width: 44px;
-  min-height: 44px;
-  aspect-ratio: 1 / 1;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid #ffffffae;
-  background: none;
-  color: #ffffff;
-  cursor: pointer;
-}
-
-.playlistpage .actions .iconbtn:hover {
-  background: #ffffff1a;
-}
-
-.playlistpage .actions .iconbtn.danger {
-  color: var(--danger-text);
-  border: 1px solid var(--danger-text);
-}
-
-.playlistpage .sortbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
-  font-size: 0.85em;
-}
-
-.playlistpage .empty {
-  color: var(--tint-fg, #ffffffae);
-}
-
-.playlistpage .scroll-sentinel {
-  height: 1px;
-}
-
-.playlistpage .loading-more {
-  text-align: center;
-  color: var(--tint-fg, #ffffffae);
-  font-size: 0.8em;
-  padding: 10px 0;
-}
-
-.playlistpage .tracks {
-  list-style: none;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.playlistpage .tracks li {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 15px;
-  padding: 10px 0;
-}
-
-.playlistpage .tracks li.playing .title {
-  color: #ffffff;
-  font-weight: 700;
-}
-
-.playlistpage .tracks li:not(:last-child) {
-  border-bottom: 1px solid #666666;
-}
-
-.playlistpage .tracks li.dragging {
-  opacity: 0.5;
-}
-
-.playlistpage .draghandle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  background: none;
-  border: none;
-  color: var(--tint-fg, #ffffffae);
-  cursor: grab;
-  touch-action: none;
-  padding: 4px;
-}
-
-.playlistpage .draghandle.grabbing {
-  cursor: grabbing;
-}
-
-.playlistpage .tracks img {
-  width: 45px;
-  height: 45px;
-  aspect-ratio: 1 / 1;
-  border-radius: 5px;
-  background: #00000040;
-  cursor: pointer;
-}
-
-.playlistpage .tracks .col {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  overflow: hidden;
-  cursor: pointer;
-}
-
-.playlistpage .tracks .title, .playlistpage .tracks .addedBy {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.playlistpage .tracks .artist {
-  font-size: 0.85em;
-  color: var(--tint-fg, #ffffffae);
-}
-
-.playlistpage .tracks .addedBy {
-  max-width: 150px;
-  font-size: 0.85em;
-  color: var(--tint-fg, #ffffffae);
-}
-
-.playlistpage .tracks .filesize {
-  color: var(--tint-fg, #ffffffae);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.7em;
-}
-
-.playlistpage .tracks .duration {
-  color: var(--tint-fg, #ffffffae);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.7em;
-}
-
-.playlistpage .ellipsis {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: none;
-  color: var(--tint-fg, #ffffffae);
-  cursor: pointer;
-  padding: 4px;
-}
-
 .modalform {
   display: flex;
   flex-direction: column;
@@ -796,42 +612,5 @@ function sendError(e: unknown) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-@media screen and (max-width: 800px) {
-  .playlistpage {
-    width: 90%;
-  }
-
-  .playlistpage .header {
-    flex-direction: column;
-  }
-
-  .playlistpage .cover-field {
-    display: flex;
-    justify-content: center;
-    width: 100%;
-  }
-
-  .playlistpage .cover {
-    width: 75%;
-    height: auto;
-    aspect-ratio: 1 / 1;
-  }
-
-  .playlistpage .actions {
-    justify-content: space-between;
-    gap: 0;
-  }
-
-  .playlistpage .actions button {
-    padding: 0.6em 0;
-    width: calc(50% - 3.5px);
-  }
-
-  .playlistpage .tracks .addedBy,
-  .playlistpage .tracks .filesize {
-    display: none;
-  }
 }
 </style>

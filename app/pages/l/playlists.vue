@@ -6,7 +6,7 @@
     </div>
     <LoadError :error="libraryError" />
 
-    <div class="grid" v-if="playlists.length > 0">
+    <div class="grid" v-if="playlists.length > 0 || initialLoading">
       <NuxtLink
         v-for="playlist in playlists"
         :key="playlist.id"
@@ -22,13 +22,12 @@
         <p class="privacy">{{ $t(`playlist.privacy.${playlist.privacy}`) }}</p>
         <span v-if="selecting" class="check" :class="{ on: isSelected(playlist.id) }" aria-hidden="true">{{ isSelected(playlist.id) ? '✓' : '' }}</span>
       </NuxtLink>
+      <GridTail :list="list" />
     </div>
-    <p class="empty" v-else-if="!initialLoading">{{ $t('playlist.empty') }}</p>
-    <LoadError :error="listError" />
-    <div ref="sentinel" class="scroll-sentinel" />
-    <p class="loading-more" v-if="loadingMore">{{ $t('common.loadingMore') }}</p>
+    <p class="empty" v-else>{{ $t('playlist.empty') }}</p>
+    <ListTail :list="list" grid />
 
-    <BulkBar :selecting="selecting" :count="count" :total="playlists.length" @start="start" @stop="stop" @select-all="toggleAll" @actions="onBulkActions" />
+    <BulkBar :selecting="selecting" :count="count" :total="list.total.value" :busy="selectingAll" @start="start" @stop="stop" @select-all="onSelectAll" @actions="onBulkActions" />
 
     <Modal v-model="showCreate" :title="$t('playlist.create.open')">
       <template #toolbar>
@@ -67,11 +66,12 @@ interface PlaylistRow {
 const { token: tokenRef } = useAuthToken();
 const token = tokenRef.value ?? "";
 
-const { items: playlists, error: listError, initialLoading, loadingMore, sentinel, loadMore, reset } = useInfiniteList<PlaylistRow>((page, limit) => {
+const list = useInfiniteList<PlaylistRow>((page, limit) => {
   return token
     ? $fetch("/api/v1/playlist", { headers: { Authorization: token }, query: { page, limit } })
     : Promise.resolve({ items: [], page, limit, total: 0, hasMore: false });
 });
+const { items: playlists, initialLoading, loadMore, reset, drop } = list;
 await loadMore();
 
 const { user: me, ensureLoaded: ensureUser } = useCurrentUser();
@@ -94,7 +94,7 @@ async function loadLibraryTotal() {
 await loadLibraryTotal();
 
 const { openMenu, openBulkMenu } = useMediaMenu();
-const { selecting, selectedIds, count, isSelected, toggle, selectAll, clear, start, stop, retain } = useBulkSelect();
+const { selecting, selectedIds, count, selectingAll, toggleAll, isSelected, toggle, start, stop, retain } = useBulkSelect();
 
 const subjectOf = (playlist: PlaylistRow) => ({
   kind: "playlist" as const,
@@ -106,7 +106,7 @@ const subjectOf = (playlist: PlaylistRow) => ({
 function onChanged(change: MenuChange) {
   if (change.type === "deleted" || change.type === "left") {
     const gone = new Set(change.ids);
-    playlists.value = playlists.value.filter((playlist) => !gone.has(playlist.id));
+    drop((playlist) => gone.has(playlist.id));
     retain(playlists.value.map((playlist) => playlist.id));
   }
 }
@@ -122,9 +122,8 @@ function onContextMenu(e: MouseEvent, playlist: PlaylistRow) {
   void openMenu(e, subjectOf(playlist), { onChanged });
 }
 
-function toggleAll() {
-  if (count.value >= playlists.value.length) clear();
-  else selectAll(playlists.value.map((playlist) => playlist.id));
+function onSelectAll() {
+  void toggleAll(list, () => playlists.value.map((playlist) => playlist.id));
 }
 
 function onBulkActions(e: MouseEvent) {
@@ -188,17 +187,6 @@ async function create() {
 
 .libplaylists .empty {
   color: var(--tint-fg, #ffffffae);
-}
-
-.libplaylists .scroll-sentinel {
-  height: 1px;
-}
-
-.libplaylists .loading-more {
-  text-align: center;
-  color: var(--tint-fg, #ffffffae);
-  font-size: 0.8em;
-  padding: 10px 0;
 }
 
 .libplaylists .grid {
