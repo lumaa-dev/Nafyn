@@ -37,10 +37,9 @@ export function labelUserAgent(userAgent: string | null | undefined): string {
         return os ? `${name} on ${os}` : name;
     }
 
-    if (os) return os;
-
-    // not a browser: a native app (Safyn sends `appName` as its whole User-Agent) or a script. Show what it
-    // called itself rather than hiding it. Client-controlled text, so strip control chars and cap the length.
+    // not a browser: a native app (Safyn sends `appName` as its whole User-Agent, e.g. "Nafyn on iPhone 13 Pro
+    // Max") or a script. Show what it called itself rather than hiding it, or reducing it to an OS name found
+    // inside it. Client-controlled text, so strip control chars and cap the length.
     const custom = userAgent.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 64);
     return custom || "Unknown device";
 }
