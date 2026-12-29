@@ -1,3 +1,4 @@
+import { refreshDiscordPresence } from "~~/server/core/discordPresence";
 import { setHistoryEnabled, getInsightSettings } from "~~/server/core/insightsSettings";
 
 defineRouteMeta({
@@ -42,5 +43,8 @@ export default defineEventHandler(async (event) => {
         return await setHistoryEnabled(userId, current.historyEnabled, tzOffsetMinutes);
     }
 
-    return await setHistoryEnabled(userId, body.historyEnabled, tzOffsetMinutes);
+    const settings = await setHistoryEnabled(userId, body.historyEnabled, tzOffsetMinutes);
+    // Discord shows what is playing only while the history is on
+    refreshDiscordPresence(userId);
+    return settings;
 });

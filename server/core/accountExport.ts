@@ -28,6 +28,7 @@ import { listPlaylistsOwnedBy, listMembershipsOfUser } from "./playlists";
 import { listRequestsByUser } from "./requests";
 import { listSubscriptionExportForUser } from "./releaseSubscriptions";
 import { getListenBrainzAccount } from "./listenbrainzAccounts";
+import { getDiscordAccount } from "./discordPresence";
 import { listPinExportForUser } from "./pins";
 import { listInboxForExport } from "./inbox";
 import { listImportExportForUser } from "./imports";
@@ -128,6 +129,8 @@ export async function buildAccountExport(userId: string): Promise<Record<string,
 
     // the connected ListenBrainz account: never its token (a credential), only which account and whether it scrobbles
     const listenBrainz = await getListenBrainzAccount(userId);
+    // same for Discord: which account shows what is playing, never its tokens
+    const discord = await getDiscordAccount(userId);
 
     // playlist imports: the tracks that were in each imported playlist and what became of them
     const playlistImports = await listImportExportForUser(userId);
@@ -157,7 +160,7 @@ export async function buildAccountExport(userId: string): Promise<Record<string,
         // plain-language account of what each section is and why it is held, so the export doubles as the
         // art. 15 disclosure rather than being a bare dump the reader has to interpret
         about: {
-            notice: "Everything this Nafyn instance holds about your account. Secrets (your password hash, your app-password values, your passkey public keys, your two-factor secret, your webhook URLs, Apple push tokens and your ListenBrainz token) are deliberately excluded - their existence and metadata are listed instead.",
+            notice: "Everything this Nafyn instance holds about your account. Secrets (your password hash, your app-password values, your passkey public keys, your two-factor secret, your webhook URLs, Apple push tokens, your ListenBrainz token and your Discord tokens) are deliberately excluded - their existence and metadata are listed instead.",
             privacyPolicy: "/privacy"
         },
         account: {
@@ -168,7 +171,8 @@ export async function buildAccountExport(userId: string): Promise<Record<string,
             permissions: user.permissions,
             linkedListenBrainz: user.listenBrainz,
             linkedDiscogs: user.discogs,
-            listenBrainzScrobbling: listenBrainz ? { username: listenBrainz.username, scrobbling: listenBrainz.scrobbling, connectedAt: listenBrainz.createdAt } : null
+            listenBrainzScrobbling: listenBrainz ? { username: listenBrainz.username, scrobbling: listenBrainz.scrobbling, connectedAt: listenBrainz.createdAt } : null,
+            discordRichPresence: discord ? { username: discord.username, display: discord.display, connectedAt: discord.createdAt } : null
         },
         settings: {
             appearance,

@@ -1,7 +1,7 @@
 ---
 title: Politique de confidentialité
 description: Ce que cette instance Nafyn enregistre à votre sujet, pourquoi, et pendant combien de temps.
-updated: 2026-12-27
+updated: 2026-12-29
 ---
 
 Nafyn est un logiciel auto-hébergé : cette page décrit ce que le logiciel enregistre et pourquoi. La
@@ -52,6 +52,8 @@ historique d'écoute n'en font jamais partie.
 Votre mot de passe sous forme de hash bcrypt (jamais le mot de passe lui-même), les passkeys que vous
 enregistrez, et les jetons d'API que vous générez pour les applications Subsonic. Si vous activez les codes à deux
 facteurs, le secret que votre application d'authentification partage avec Nafyn, chiffré, et la date d'activation.
+Si vous connectez un compte Discord, son identifiant et son nom d'utilisateur, ainsi que les jetons que Discord remet à
+Nafyn pour ce compte, chiffrés.
 
 Si vous demandez un nouveau mot de passe depuis la page de connexion, cette demande et le type d'appareil d'où elle
 vient (« Safari sur iPhone ») sont affichés sur la session utilisée en dernier, pour que vous y répondiez. Elle
@@ -203,6 +205,14 @@ identifiants MusicBrainz et moment de l'écoute) est alors envoyé à *votre* co
 politique de confidentialité de la MetaBrainz Foundation. Les écoutes ListenBrainz sont publiques sur votre profil
 ListenBrainz. Nafyn conserve le jeton utilisateur que vous lui donnez (jamais votre mot de passe MusicBrainz)
 jusqu'à ce que vous le déconnectiez ou supprimiez votre compte Nafyn.
+
+**La Rich Presence Discord en est une autre**, et seulement si vous connectez vous-même votre compte Discord
+(Paramètres -> Profil) avec l'historique d'écoute activé : le titre, l'artiste, l'album et la pochette du titre que
+vous écoutez, ainsi que le moment où il a commencé, sont envoyés à Discord pendant la lecture, et visibles par toute
+personne qui peut voir votre statut Discord. La politique de confidentialité de Discord s'y applique. Plus rien n'est
+envoyé dès que vous mettez en pause, désactivez l'historique d'écoute, déconnectez Discord ou supprimez votre compte
+Nafyn ; la déconnexion retire aussi l'autorisation donnée à Nafyn sur Discord. Cette autorisation couvre plus que ce
+que Nafyn utilise, y compris votre liste d'amis, que Nafyn ne lit jamais.
 
 **Les notifications font exception** au « jamais votre nom d'utilisateur », puisque prévenir quelqu'un d'une
 demande est tout leur intérêt :

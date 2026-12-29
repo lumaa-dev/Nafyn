@@ -228,6 +228,25 @@
         "connected": "Compte ListenBrainz connecté",
         "failed": "Impossible de connecter votre compte ListenBrainz"
       },
+      "discord": {
+        "title": "Discord",
+        "intro": "Connectez votre compte Discord et Nafyn affiche ce que vous écoutez dans votre Rich Presence.",
+        "connect": "Connecter Discord",
+        "connectedAs": "Connecté en tant que {username}",
+        "display": "Statut",
+        "displays": {
+          "track": "Écoute [titre du morceau]",
+          "album": "Écoute [titre de l'album]",
+          "artist": "Écoute [nom de l'artiste]",
+          "nafyn": "Écoute Nafyn"
+        },
+        "disconnect": "Déconnecter",
+        "note": "Affiché pendant la lecture d'un morceau, quel que soit l'appareil qui le joue, à toute personne qui peut voir votre statut Discord. Les morceaux joués depuis des applis Subsonic ne sont pas affichés.",
+        "historyOff": "Activez votre historique d'écoute dans Confidentialité et sécurité pour connecter Discord.",
+        "historyOffConnected": "Rien n'est affiché tant que votre historique d'écoute est désactivé. Réactivez-le dans Confidentialité et sécurité.",
+        "unityOff": "Rien n'est affiché tant que Nafyn Unity est désactivé : c'est lui qui indique à Nafyn ce que vous écoutez.",
+        "unavailable": "Discord n'est pas configuré sur ce serveur."
+      },
       "discogs": {
         "title": "Discogs",
         "intro": "Demander tous les albums de votre collection Discogs publique (le nom d'utilisateur Discogs de votre profil). Les albums déjà dans votre bibliothèque ou déjà demandés sont ignorés.",
@@ -1080,5 +1099,16 @@
     "return": "Retourner à l'application",
     "invalid": "Cette page est ouverte par l'application Nafyn. Recommencez depuis celle-ci.",
     "error": "Cela n'a pas fonctionné, réessayez"
+  },
+  "discordPage": {
+    "title": "Connecter Discord",
+    "connecting": "Connexion de votre compte Discord…",
+    "done": "C'est fait, vous pouvez retourner à l'application.",
+    "return": "Retourner à l'application",
+    "connected": "Compte Discord connecté",
+    "refused": "Discord a refusé l'application de ce serveur. Prévenez l'administrateur de ce serveur Nafyn.",
+    "invalid": "Cette page est ouverte par Discord. Recommencez depuis les réglages.",
+    "error": "Cela n'a pas fonctionné, réessayez depuis les réglages.",
+    "settings": "Retour aux réglages"
   }
 }

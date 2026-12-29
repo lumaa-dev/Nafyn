@@ -388,6 +388,24 @@ export async function initDatabases(): Promise<void> {
             createdAt BIGINT NOT NULL
         );
 
+        -- a user's Discord account (Rich Presence): its OAuth tokens and the token of the headless session that shows
+        -- what is playing, all three encrypted (utils/secretBox.ts), never exported, never listed. sessionToken is
+        -- NULL while nothing is shown. One Discord account belongs to one Nafyn account. In eraseAccount(), and
+        -- buildAccountExport() lists the username and the choice of display only.
+        CREATE TABLE IF NOT EXISTS user_discord (
+            userId VARCHAR(36) PRIMARY KEY,
+            discordUserId VARCHAR(32) NOT NULL,
+            username VARCHAR(64) NOT NULL,
+            accessToken TEXT NOT NULL,
+            refreshToken TEXT NOT NULL,
+            expiresAt BIGINT NOT NULL,
+            display VARCHAR(16) NOT NULL DEFAULT 'track',
+            sessionToken TEXT NULL,
+            sessionAt BIGINT NOT NULL DEFAULT 0,
+            createdAt BIGINT NOT NULL,
+            UNIQUE KEY uq_user_discord_account (discordUserId)
+        );
+
         -- pins: albums, playlists and tracks a user keeps at hand (Library home, top of Tracks). refId is the
         -- track's media id, the album's release-group MBID or the playlist id. No limit per user, and a pin whose
         -- target is gone is pruned the next time the list is read. (No semicolons in these comments: exec() splits on them.)

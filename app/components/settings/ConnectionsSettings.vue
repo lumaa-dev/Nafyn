@@ -28,6 +28,8 @@
       </template>
     </section>
 
+    <DiscordSettings />
+
     <!-- Discogs: the albums of the (public) collection, requested like the iOS app's Apple Music import -->
     <section class="subsection">
       <h2>{{ $t('settings.connections.discogs.title') }}</h2>
@@ -51,6 +53,7 @@
 import { useAuthToken } from '~/composables/useAuthToken';
 import { setScrobblingState } from '~/composables/usePlayTracking';
 import LoadError from '~/components/LoadError.vue';
+import DiscordSettings from './DiscordSettings.vue';
 
 const props = defineProps<{ discogsUsername: string | null }>();
 

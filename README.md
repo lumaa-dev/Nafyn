@@ -15,6 +15,7 @@ Multi-user: separate libraries and separate permissions per user. Users request 
 - **Playlist imports** from other services (for example Apple Music, through the [iOS app](https://github.com/lumaa-dev/NafynApp)): a whole playlist is resolved and requested in the background.
 - **Upcoming releases**: unreleased albums show a countdown and a "Notify me" toggle instead of a Request button.
 - **[Nafyn Unity](#nafyn-unity)**: control playback on one device from another.
+- **[Discord Rich Presence](#discord-rich-presence)**: show what you are playing on your Discord account.
 - **[Subsonic API](#subsonic-api)** for third-party players, and a documented REST API for everything else.
 - **[Notifications](#notifications)**: webhooks (Discord, Slack, ntfy, Gotify, generic JSON) and Apple push notifications, Live Activities included, through the [Nafyn iOS app](https://github.com/lumaa-dev/NafynApp).
 - **[Listening insights](#listening-insights-and-the-highlight-reel)** ("Your Music Year"): opt-in monthly and yearly summaries picked from a month/year selector (the year opens on December 1st, with a countdown from November 1st), a Replay Mix, a year-end story and a shareable **Highlight Reel** video.
@@ -38,6 +39,7 @@ Multi-user: separate libraries and separate permissions per user. Users request 
 - [Two-factor codes and passwords](#two-factor-codes-and-passwords)
 - [Privacy & GDPR](#privacy--gdpr)
 - [Nafyn Unity](#nafyn-unity)
+- [Discord Rich Presence](#discord-rich-presence)
 - [Subsonic API](#subsonic-api)
 - [Nafyn API](#nafyn-api)
 - [Tech stack](#tech-stack)
@@ -135,7 +137,7 @@ Configured via environment variables (see `.env.example`):
 
 | Variable | Purpose |
 |---|---|
-| `JWT_SECRET` | Signs/verifies auth JWTs and encrypts two-factor secrets. Long, random, private. Changing it signs everyone out and breaks every two-factor setup, see [Two-factor codes and passwords](#two-factor-codes-and-passwords). |
+| `JWT_SECRET` | Signs/verifies auth JWTs and encrypts two-factor secrets and Discord tokens. Long, random, private. Changing it signs everyone out, disconnects every Discord account and breaks every two-factor setup, see [Two-factor codes and passwords](#two-factor-codes-and-passwords). |
 | `SOULSEEK_HOST` | URL of slskd instance (default `http://127.0.0.1:5030`). |
 | `SOULSEEK_USERNAME` / `SOULSEEK_PASSWORD` | Login for slskd web UI — use dedicated/throwaway account, never personal Soulseek login. |
 | `SOULSEEK_DOWNLOADS_PATH` | Local, readable path to slskd's downloads directory. |
@@ -159,7 +161,8 @@ Configured via environment variables (see `.env.example`):
 | `NAFYN_LRCRED_CONTACT` | An email address of yours, sent in the User-Agent of [lrc.red](https://lrc.red/api) lyrics requests: lrc.red is free on the condition that clients say who they are and how to reach them. Unset, `NAFYN_PRIVACY_CONTACT` is used when it is an email address; with neither, lyrics from lrc.red are off. |
 | `NAFYN_RETENTION_SCHEDULER` | Set `false` to stop this replica running the data-retention sweeps. At least one replica must run them — they are what stops data being kept longer than it is needed. |
 | `NAFYN_IMPORT_WORKER` | Set `false` to stop this replica resuming interrupted [playlist imports](#playlist-imports) at boot. |
-| `NAFYN_PUBLIC_URL` | Public URL of the instance (`https://music.example.com`). Used for "Open in Nafyn" links in webhooks and push notifications; without it they carry no link. |
+| `NAFYN_PUBLIC_URL` | Public URL of the instance (`https://music.example.com`). Used for "Open in Nafyn" links in webhooks and push notifications; without it they carry no link. Also the address Discord sends users back to, see [Discord Rich Presence](#discord-rich-presence). |
+| `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` | The Discord application behind [Discord Rich Presence](#discord-rich-presence). Leave both empty to switch it off. |
 | `NAFYN_WEBHOOK_ALLOW_PRIVATE` | Set `true` to let *instance* webhooks (never personal ones) target LAN addresses and plain `http`. See [Notifications](#notifications). |
 | `APN_KEY_ID` / `APN_TEAM_ID` / `APN_BUNDLE_ID` / `APN_KEY_DIR` / `APN_PRODUCTION` | Apple Push Notifications for the [iOS app](https://github.com/lumaa-dev/NafynApp). Leave key and team ids empty to switch APNs off. See [Notifications](#notifications). |
 | `FCM_SERVICE_ACCOUNT_FILE` | Path of the Firebase service-account key (JSON) used to push to the Android app (FCM). Leave empty to switch FCM off. See [Notifications](#notifications). |
@@ -323,7 +326,7 @@ Nafyn is self-hosted, so **you** are the data controller — Nafyn's job is to m
 
 **Retention**: sessions (with their IP + user agent) go when they expire after 7 days, or a minute after being revoked. The recently-played shelf is pruned after 180 days. Raw play events are pruned after 3 years — the statistics built from them are not, so no screen changes at that boundary. What the Discover page showed each user (the bandit's decision log) is pruned after 90 days. All of these are tunable, see [Settings](#settings).
 
-**What leaves your server**: MusicBrainz, AcoustID (an audio fingerprint), Cover Art Archive, TheAudioDB and Wikidata (an artist's MBID or name, for its bio and picture), ListenBrainz (an artist MBID, for its listener count), your own slskd instance, and for recommendations ListenBrainz (one recording or artist MBID per request) and the iTunes catalogue (the 30-second preview of a suggestion, to measure its audio). For animated album covers, artwork.boidu.dev (a title, artist, album and duration) and the iTunes catalogue (an album id); the videos themselves are played by the browser or app directly from Apple, which therefore sees its IP address — nothing is loaded with "reduce motion" on. These carry what is being searched for, downloaded or compared — never a username, account id or listening history. The one exception is ListenBrainz scrobbling, which a user turns on by connecting their own ListenBrainz account: what they play is then sent to that account.
+**What leaves your server**: MusicBrainz, AcoustID (an audio fingerprint), Cover Art Archive, TheAudioDB and Wikidata (an artist's MBID or name, for its bio and picture), ListenBrainz (an artist MBID, for its listener count), your own slskd instance, and for recommendations ListenBrainz (one recording or artist MBID per request) and the iTunes catalogue (the 30-second preview of a suggestion, to measure its audio). For animated album covers, artwork.boidu.dev (a title, artist, album and duration) and the iTunes catalogue (an album id); the videos themselves are played by the browser or app directly from Apple, which therefore sees its IP address — nothing is loaded with "reduce motion" on. These carry what is being searched for, downloaded or compared — never a username, account id or listening history. The exceptions are ListenBrainz scrobbling and [Discord Rich Presence](#discord-rich-presence), which a user turns on by connecting their own account: what they play is then sent to that account.
 
 **One accepted weak point, worth knowing before you deploy**: Subsonic API tokens are stored in readable form, because the Subsonic protocol's token challenge requires a secret the server can re-hash. Account passwords are bcrypt-hashed as normal. This is disclosed in the notice rather than hidden, but it means your database dump contains working app passwords — treat it accordingly.
 
@@ -348,6 +351,28 @@ Unity lets the devices on your account control each other's playback. One device
 - Single instance only. The live registry is in memory, so run with `NAFYN_UNITY_ENABLED=false` if you run more than one replica behind a load balancer.
 - `NAFYN_UNITY_SCHEDULER=false` stops the session-cleanup job on a given replica.
 
+## Discord Rich Presence
+
+Users can connect their Discord account under **Settings → Profile**, on the web or in the apps. The song they are playing then shows on it as "Listening to …", and disappears when they pause or stop.
+
+**For users**
+
+- [Listening history](#listening-insights-and-the-highlight-reel) must be on to connect, and nothing is shown while it is off.
+- The status can say the track's title, the album's title, the artist's name, or "Nafyn". The other details stay on the activity's card.
+- There is only ever one presence, whatever the number of devices: it follows the [Nafyn Unity](#nafyn-unity) master. So Unity has to be on, and songs played from Subsonic apps are not shown.
+- Covers you uploaded yourself are not shown: Discord can only load public pictures.
+
+**Setting it up**
+
+1. Create an application on the [Discord developer portal](https://discord.com/developers/applications). Its name and icon are what users see when they authorize it.
+2. Under **OAuth2**, add `<NAFYN_PUBLIC_URL>/discord` as a redirect, e.g. `https://music.example.com/discord`. It has to match letter for letter.
+3. Under **Discord Social SDK → Getting Started**, fill in the form. Until then Discord refuses the authorization with `invalid_scope`.
+4. Put the client ID and client secret of the OAuth2 page in `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`, set `NAFYN_PUBLIC_URL`, and restart Nafyn.
+
+**Before you turn it on**: Nafyn updates the presence from the server through Discord's *headless sessions*, so it works on a phone and without the Discord app open. Discord does not document them; Nafyn follows the [community documentation](https://docs.discord.food/resources/presence#create-headless-session). They can change or stop working at any time, and Discord may consider this use of the Social SDK outside its developer terms, which is a risk for your Discord application. The only permission Discord offers for this (`sdk.social_layer_presence`) also covers a user's friends list, and the authorization screen says so; Nafyn never reads it.
+
+**For developers**: [`server/core/discordPresence.ts`](server/core/discordPresence.ts) holds the accounts and decides what is shown, [`server/utils/discordApi.ts`](server/utils/discordApi.ts) is the Discord client. Tokens are stored encrypted. Like Unity, it works on a single instance only.
+
 ## Subsonic API
 
 Nafyn exposes a [Subsonic API](http://www.subsonic.org/pages/api.jsp)-compatible endpoint at `/rest`, so any Subsonic client (Navidrome's own apps, [Sound Room](https://apps.apple.com/app/sound-room) on iOS, DSub, Substreamer, Arpeggi, ...) can browse and stream a Nafyn library directly — point the app at your bare Nafyn server URL (the client appends `/rest/...` itself). Each user's Subsonic connection details are shown in-app under **Settings → Subsonic**.
@@ -371,6 +396,7 @@ Clients built on it:
 - `mysql2` — database
 - `musicbrainz-api` — TypeScript types for MusicBrainz payloads only; all requests go through Nafyn's own rate-limited [`MusicBrainzRepository`](server/utils/musicbrainzRepository.ts)
 - TheAudioDB — artist bios and pictures (free key by default, `THEAUDIODB_API_KEY`), with Wikidata / Wikimedia Commons as the fallback picture
+- Discord — Rich Presence (OAuth2 and headless sessions, each user's own authorization)
 - ListenBrainz — scrobbling (each user's own token, no instance key) and artist listener counts
 - `slskd` (external, self-hosted) — Soulseek network access
 - `fpcalc` + AcoustID — audio fingerprint verification (fingerprint and duration always regenerated from the file, candidates scored — see [How it works](#how-it-works))

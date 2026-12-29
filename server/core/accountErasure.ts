@@ -46,6 +46,7 @@ import { deleteApnDataForUser } from "../utils/apn";
 import { deleteWebhooksForUser } from "../utils/webhook";
 import { deleteReleaseSubscriptionsForUser } from "./releaseSubscriptions";
 import { deleteListenBrainzAccount } from "./listenbrainzAccounts";
+import { disconnectDiscord } from "./discordPresence";
 import { deleteImportsForUser } from "./imports";
 import { deletePinsForUser } from "./pins";
 import { eraseRecommendationAccount } from "./recSettings";
@@ -102,6 +103,8 @@ export async function eraseAccount(userId: string): Promise<ErasureReport> {
     const releaseSubscriptions = await deleteReleaseSubscriptionsForUser(userId);
     // the ListenBrainz token (a credential for the user's ListenBrainz account) goes with the account
     await deleteListenBrainzAccount(userId);
+    // same for Discord: what is playing disappears from it, and the authorization is given back
+    await disconnectDiscord(userId);
     const pins = await deletePinsForUser(userId);
     // the notifications inbox; hand-written ones this account sent stay with whoever received them, unsigned
     const notifications = await deleteInboxForUser(userId);

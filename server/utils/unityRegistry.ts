@@ -7,6 +7,7 @@
 // slaves. Only the master's own browser knows how to turn a `command` back into an actual player mutation;
 // the server's job is strictly: who is master, what did they last report, and grace-period timing.
 import type { Peer } from "crossws";
+import { discordOnEnd, discordOnState } from "../core/discordPresence";
 import { nowPlayingEnd, nowPlayingOnState } from "./apn";
 import { isSocketBusy } from "./socketGuard";
 
@@ -29,6 +30,12 @@ interface UnitySession {
 const GRACE_PERIOD_MS = 30_000;
 
 const sessions = new Map<string, UnitySession>();
+
+// what follows the master from outside Unity (Apple devices, Discord) has nothing to show any more
+function endRemotePlayback(userId: string): void {
+    void nowPlayingEnd(userId);
+    discordOnEnd(userId);
+}
 
 function getOrCreateSession(userId: string): UnitySession {
     let session = sessions.get(userId);
@@ -137,8 +144,9 @@ export function takeoverMaster(userId: string, peer: Peer, sessionId: string, de
     peer.send(JSON.stringify({ type: "master-changed", youAreMaster: true, deviceLabel }));
 
     // the remote Now Playing session on Apple devices described the old master; the new one starts its own
-    // with its first state (and never on the new master's own device)
-    void nowPlayingEnd(userId);
+    // with its first state (and never on the new master's own device). Discord waits a moment before it takes
+    // anything away, so the new master's song replaces the old one there
+    endRemotePlayback(userId);
 }
 
 export function applyState(userId: string, peer: Peer, state: unknown): void {
@@ -152,6 +160,8 @@ export function applyState(userId: string, peer: Peer, state: unknown): void {
     // apn.ts filters this ~1/s stream down to the changes worth a push
     const master = session.master;
     if (master) void nowPlayingOnState(userId, master.sessionId, master.deviceLabel, state);
+    // so does the user's Discord account, when they connected one
+    discordOnState(userId, state);
 }
 
 export function forwardCommand(userId: string, action: string, payload: unknown): boolean {
@@ -179,7 +189,7 @@ export function handleClose(userId: string, peer: Peer): void {
             session.status = "empty";
             session.graceTimer = null;
             broadcastToSlaves(session, { type: "master-cleared" });
-            void nowPlayingEnd(userId);
+            endRemotePlayback(userId);
             cleanupIfEmpty(userId, session);
         }, GRACE_PERIOD_MS);
         session.graceTimer.unref?.();
@@ -219,7 +229,7 @@ export function dropUnitySession(userId: string): void {
     session.master = null;
     session.lastState = null;
     sessions.delete(userId);
-    void nowPlayingEnd(userId);
+    endRemotePlayback(userId);
 }
 
 // The account turned Nafyn Unity off (Settings -> Privacy & Security): every device is disconnected at once and
@@ -230,7 +240,7 @@ export function dropUnitySession(userId: string): void {
 export function disableUnityForUser(userId: string): void {
     const session = sessions.get(userId);
     if (!session) {
-        void nowPlayingEnd(userId);
+        endRemotePlayback(userId);
         return;
     }
 
@@ -250,7 +260,7 @@ export function disableUnityForUser(userId: string): void {
             // already gone
         }
     }
-    void nowPlayingEnd(userId);
+    endRemotePlayback(userId);
 }
 
 // A device left Unity on purpose (it turned Unity off for this session). A master that just disappears is given
@@ -266,7 +276,7 @@ export function leaveUnity(userId: string, peer: Peer): void {
         session.lastState = null;
         session.status = "empty";
         broadcastToSlaves(session, { type: "master-cleared" });
-        void nowPlayingEnd(userId);
+        endRemotePlayback(userId);
     } else {
         session.slaves.delete(peer);
     }

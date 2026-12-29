@@ -1,7 +1,7 @@
 ---
 title: Privacy notice
 description: What this Nafyn instance stores about you, why, and for how long.
-updated: 2026-12-27
+updated: 2026-12-29
 ---
 
 Nafyn is self-hosted software: this notice describes what the software stores and why. The person or
@@ -47,7 +47,8 @@ private playlists, your track list and your listening history are never part of 
 
 Your password as a bcrypt hash (never the password itself), any passkeys you register, and any API tokens
 you generate for Subsonic apps. If you turn on two-factor codes, the secret your authenticator app shares with
-Nafyn, encrypted, and when you turned them on.
+Nafyn, encrypted, and when you turned them on. If you connect a Discord account, its id and username, and the tokens
+Discord gives Nafyn for it, encrypted.
 
 If you ask for a new password from the login page, that request and the kind of device it came from ("Safari on
 iPhone") are shown on the session you used last, so you can answer it there. It is only held in memory.
@@ -187,6 +188,13 @@ search terms are the one thing here you control directly.
 when you played it) is then sent to *your* ListenBrainz account, under the MetaBrainz Foundation's own privacy
 policy. ListenBrainz listens are public on your ListenBrainz profile. Nafyn keeps the user token you give it
 (never your MusicBrainz password) until you disconnect it or delete your Nafyn account.
+
+**Discord Rich Presence is another one**, and only if you connect your Discord account yourself (Settings ->
+Profile) with your listening history on: the title, artist, album and cover of the track you are playing, and when
+it started, are sent to Discord while it plays, and shown to whoever can see your Discord status. Discord's own
+privacy policy applies to them. Nothing is sent once you pause, turn your listening history off, disconnect Discord or
+delete your Nafyn account; disconnecting also withdraws the authorization you gave Nafyn on Discord. That
+authorization covers more than Nafyn uses, your friends list included, which Nafyn never reads.
 
 **Notifications are the exception** to "never your username", because telling someone about a request is
 their whole point:

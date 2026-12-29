@@ -5,9 +5,8 @@
 // The server needs the secret itself to check a code, so it can't be hashed like a password. It is encrypted with a
 // key derived from JWT_SECRET: a stolen database alone is not enough to make codes. The other side of that: changing
 // JWT_SECRET makes every stored secret unreadable, and those accounts have to be reset by the operator (README).
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { getUsersDb } from "./db";
-import { deriveKey } from "../utils/jwt";
+import { openSecret, sealSecret } from "../utils/secretBox";
 import { matchTotp, newTotpSecret } from "../utils/totp";
 
 interface TotpRow {
@@ -16,20 +15,6 @@ interface TotpRow {
     // NULL while the setup has not been confirmed with a first code: nothing asks for codes until then
     enabledAt: number | null,
     lastStep: number
-}
-
-function encrypt(plain: string, userId: string): string {
-    const iv = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", deriveKey("totp"), iv).setAAD(Buffer.from(userId));
-    const body = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
-    return Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64");
-}
-
-function decrypt(stored: string, userId: string): string {
-    const bytes = Buffer.from(stored, "base64");
-    const decipher = createDecipheriv("aes-256-gcm", deriveKey("totp"), bytes.subarray(0, 12)).setAAD(Buffer.from(userId));
-    decipher.setAuthTag(bytes.subarray(12, 28));
-    return Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8");
 }
 
 async function getRow(userId: string): Promise<TotpRow | null> {
@@ -49,7 +34,7 @@ export async function beginTotpSetup(userId: string): Promise<string | null> {
     await db.prepare(`DELETE FROM user_totp WHERE userId = ? AND enabledAt IS NULL`).run(userId);
     const result = await db.prepare(`
         INSERT IGNORE INTO user_totp (userId, secret, enabledAt, lastStep) VALUES (?, ?, NULL, 0)
-    `).run(userId, encrypt(secret, userId));
+    `).run(userId, sealSecret("totp", secret, userId));
     return result.changes > 0 ? secret : null;
 }
 
@@ -62,7 +47,7 @@ export async function useTotpCode(userId: string, code: string, pending = false)
 
     let secret: string;
     try {
-        secret = decrypt(row.secret, userId);
+        secret = openSecret("totp", row.secret, userId);
     } catch {
         console.error(`[totp] the two-factor secret of account ${userId} can't be read: JWT_SECRET has changed since it was set up (see README, "Two-factor codes").`);
         throw createError({ statusCode: 500, statusMessage: "Two-factor codes can't be checked on this server right now. Ask its administrator" });

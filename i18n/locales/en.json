@@ -228,6 +228,25 @@
         "connected": "ListenBrainz account connected",
         "failed": "Couldn't connect your ListenBrainz account"
       },
+      "discord": {
+        "title": "Discord",
+        "intro": "Connect your Discord account and Nafyn shows what you're playing as your Rich Presence.",
+        "connect": "Connect Discord",
+        "connectedAs": "Connected as {username}",
+        "display": "Status",
+        "displays": {
+          "track": "Listening to [track title]",
+          "album": "Listening to [album title]",
+          "artist": "Listening to [artist name]",
+          "nafyn": "Listening to Nafyn"
+        },
+        "disconnect": "Disconnect",
+        "note": "Shown while a song is playing, on whichever device plays it, to anyone who can see your Discord status. Songs played from Subsonic apps aren't shown.",
+        "historyOff": "Turn on your listening history in Privacy & Security to connect Discord.",
+        "historyOffConnected": "Nothing is shown while your listening history is off. Turn it back on in Privacy & Security.",
+        "unityOff": "Nothing is shown while Nafyn Unity is off: it tells Nafyn what you're playing.",
+        "unavailable": "Discord isn't set up on this server."
+      },
       "discogs": {
         "title": "Discogs",
         "intro": "Request every album of your public Discogs collection (the Discogs username on your profile). Albums already in your library or already requested are skipped.",
@@ -1080,5 +1099,16 @@
     "return": "Return to the app",
     "invalid": "This page is opened by the Nafyn app. Start again from there.",
     "error": "That didn't work, try again"
+  },
+  "discordPage": {
+    "title": "Connect Discord",
+    "connecting": "Connecting your Discord account…",
+    "done": "All done, you can go back to the app.",
+    "return": "Return to the app",
+    "connected": "Discord account connected",
+    "refused": "Discord refused this server's app. Tell the administrator of this Nafyn server.",
+    "invalid": "This page is opened by Discord. Start again from the settings.",
+    "error": "That didn't work, try again from the settings.",
+    "settings": "Back to the settings"
   }
 }

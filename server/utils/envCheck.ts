@@ -74,6 +74,7 @@ const STRING_VARIABLES = [
     "SOULSEEK_HOST", "SOULSEEK_USERNAME", "SOULSEEK_PASSWORD", "SOULSEEK_DOWNLOADS_PATH",
     "ACOUSTID_API_KEY", "THEAUDIODB_API_KEY",
     "DOMAINS_WHITELIST", "TRUST_PROXY", "NAFYN_PUBLIC_URL", "FPCALC_PATH",
+    "DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET",
     "APN_KEY_ID", "APN_TEAM_ID", "APN_BUNDLE_ID", "APN_KEY_DIR", "FCM_SERVICE_ACCOUNT_FILE"
 ];
 
@@ -319,6 +320,18 @@ export async function checkEnvironment(config: EnvConfig = configFromEnv(), env:
     }
 
     // lrc.red (lyrics) asks every client for an email address to reach whoever runs it (server/utils/lyrics/lrcred.ts)
+    const discordId = env.DISCORD_CLIENT_ID?.trim();
+    const discordSecret = env.DISCORD_CLIENT_SECRET?.trim();
+    if (!discordId && !discordSecret) {
+        add("info", "integrations", "DISCORD_CLIENT_ID", "is not set (nor DISCORD_CLIENT_SECRET) - users can't show what they are playing on Discord.", "See \"Discord Rich Presence\" in the README.");
+    } else if (!discordId || !discordSecret) {
+        add("warn", "integrations", discordId ? "DISCORD_CLIENT_SECRET" : "DISCORD_CLIENT_ID", "is not set while the other one is - Discord Rich Presence stays off.", "Set both, from the same application on discord.com/developers/applications.");
+    } else {
+        if (!/^\d{17,20}$/.test(discordId)) add("warn", "integrations", "DISCORD_CLIENT_ID", "is not a Discord application id (17 to 20 digits).", "Copy the client ID from the application's OAuth2 page.");
+        if (!env.NAFYN_PUBLIC_URL?.trim()) add("info", "integrations", "NAFYN_PUBLIC_URL", "is not set - Discord sends users back to the address they were using, and only accepts the ones registered as OAuth2 redirects (<address>/discord).", "Set it, so there is only one to register.");
+        if (env.NAFYN_UNITY_ENABLED?.trim() === "false") add("warn", "integrations", "DISCORD_CLIENT_ID", "is set but NAFYN_UNITY_ENABLED is \"false\" - Discord Rich Presence follows Nafyn Unity, so nothing is ever shown.");
+    }
+
     const lrcRedContact = [env.NAFYN_LRCRED_CONTACT, env.NAFYN_PRIVACY_CONTACT]
         .map((value) => value?.trim().replace(/^mailto:/i, ""))
         .find((value) => !!value && /^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+$/.test(value));
