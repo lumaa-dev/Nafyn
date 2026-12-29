@@ -189,11 +189,11 @@
         },
         {
           "platform": "ios",
-          "text": "Covers are taller, still or animated, so nothing moves when an animated one starts playing."
+          "text": "Covers spread to the top of the screen: animated ones fill the space, still ones stay whole and blur into it, so nothing moves when one starts playing."
         },
         {
           "platform": "android",
-          "text": "Covers are taller, still or animated, so nothing moves when an animated one starts playing."
+          "text": "Covers spread to the top of the screen: animated ones fill the space, still ones stay whole and blur into it, so nothing moves when one starts playing."
         },
         {
           "platform": "ios",
