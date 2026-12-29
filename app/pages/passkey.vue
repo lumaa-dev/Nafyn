@@ -1,6 +1,6 @@
 <template>
-  <div class="login">
-    <span class="header">
+  <div class="passkey-page">
+    <span class="intro">
       <h1>{{ adding ? $t('passkeyPage.addTitle') : $t('passkeyPage.loginTitle') }}</h1>
       <p class="description">{{ adding ? $t('passkeyPage.addIntro') : $t('passkeyPage.loginIntro') }}</p>
     </span>
@@ -10,10 +10,10 @@
       <p role="status">{{ $t('passkeyPage.done') }}</p>
       <a :href="returnLink" filled>{{ $t('passkeyPage.return') }}</a>
     </template>
-    <p v-else-if="mounted && !valid" class="register">{{ $t('passkeyPage.invalid') }}</p>
-    <p v-else-if="mounted && !supported" class="passkey-hint">{{ $t('auth.login.passkeyNeedsSecureContext') }}</p>
+    <p v-else-if="mounted && !valid" class="message">{{ $t('passkeyPage.invalid') }}</p>
+    <p v-else-if="mounted && !supported" class="hint">{{ $t('auth.login.passkeyNeedsSecureContext') }}</p>
     <button v-else type="button" filled :disabled="!mounted || busy" @click="run">{{ $t('passkeyPage.continue') }}</button>
-    <p v-if="failure" class="register" role="alert">{{ failure }}</p>
+    <p v-if="failure" class="message" role="alert">{{ failure }}</p>
   </div>
 </template>
 
@@ -90,3 +90,53 @@ async function run() {
   }
 }
 </script>
+
+<style scoped>
+/* laid out like the login page: centred in the whole window, below the Header. Its own styles and class names, since
+   the apps open this page directly and the styles of login.vue are only loaded with the login page. */
+.passkey-page.view {
+  margin: 0 !important;
+  padding: 15vh 0 24px;
+  width: 100%;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 800px) {
+  .passkey-page.view {
+    padding-top: 20vh;
+  }
+}
+
+.passkey-page > * {
+  width: min(350px, 90vw);
+}
+
+.passkey-page .intro {
+  margin: 0 0 14px;
+}
+
+.passkey-page .intro .description {
+  color: #ffffff;
+  font-family: "Instrument-Italic";
+  font-size: 0.85em;
+}
+
+.passkey-page [filled] {
+  margin-top: 6px;
+}
+
+.passkey-page .message {
+  font-size: 0.85em;
+}
+
+.passkey-page .hint {
+  color: #ffffff;
+  font-size: 0.8em;
+  text-align: center;
+}
+</style>
